@@ -5,6 +5,7 @@ public struct ClaudeHookInstallationStatus: Equatable, Sendable {
     public var settingsURL: URL
     public var manifestURL: URL
     public var hooksBinaryURL: URL?
+    public internal(set) var installedEventNames: [String] = []
     public var managedHooksPresent: Bool
     public var hasClaudeIslandHooks: Bool
     public var manifest: ClaudeHookInstallerManifest?
@@ -64,20 +65,20 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
 
         let settingsData = try readIfPresent(settingsURL)
         let manifest = loadManifest(at: manifestURL)
-        let uninstallMutation = try ClaudeHookInstaller.uninstallSettingsJSON(
-            existingData: settingsData,
-            managedCommand: resolvedManagedCommand(manifest: manifest)
-        )
-
-        return ClaudeHookInstallationStatus(
+        let command = resolvedManagedCommand(manifest: manifest)
+        let inspection = try ClaudeHookInstaller.inspectHooks(in: settingsData, command: command)
+        let events = inspection.events
+        var status = ClaudeHookInstallationStatus(
             claudeDirectory: claudeDirectory,
             settingsURL: settingsURL,
             manifestURL: manifestURL,
             hooksBinaryURL: resolvedHooksBinaryURL,
-            managedHooksPresent: uninstallMutation.managedHooksPresent,
-            hasClaudeIslandHooks: uninstallMutation.hasClaudeIslandHooks,
+            managedHooksPresent: !events.isEmpty,
+            hasClaudeIslandHooks: inspection.hasIsland,
             manifest: manifest
         )
+        status.installedEventNames = events
+        return status
     }
 
     @discardableResult

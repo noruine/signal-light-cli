@@ -6,7 +6,10 @@ public struct CodexHookInstallationStatus: Equatable, Sendable {
     public var hooksURL: URL
     public var manifestURL: URL
     public var hooksBinaryURL: URL?
+    public internal(set) var didUpdateHooks = false
+    public internal(set) var didEnableFeature = false
     public var featureFlagEnabled: Bool
+    public internal(set) var installedEventNames: [String] = []
     public var managedHooksPresent: Bool
     public var manifest: CodexHookInstallerManifest?
 
@@ -40,8 +43,15 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
     private let fileManager: FileManager
     private let featureKeyProvider: @Sendable () -> CodexHooksFeatureFlagKey
 
+    public static func resolveDirectory(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        if let path = environment["CODEX_HOME"], !path.isEmpty {
+            return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true)
+    }
+
     public init(
-        codexDirectory: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true),
+        codexDirectory: URL = CodexHookInstallationManager.resolveDirectory(),
         managedHooksBinaryURL: URL = ManagedHooksBinary.defaultURL(),
         fileManager: FileManager = .default,
         featureKeyProvider: @escaping @Sendable () -> CodexHooksFeatureFlagKey = CodexHookInstaller.preferredCodexHooksFeatureKey
@@ -63,21 +73,20 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let configContents = try readTextIfPresent(configURL) ?? ""
         let hooksData = try readIfPresent(hooksURL)
         let manifest = loadManifest(at: manifestURL)
-        let managedHooksPresent = try CodexHookInstaller.uninstallHooksJSON(
-            existingData: hooksData,
-            managedCommand: resolvedManagedCommand(manifest: manifest)
-        ).changed
-
-        return CodexHookInstallationStatus(
+        let command = resolvedManagedCommand(manifest: manifest)
+        let events = try CodexHookInstaller.installedEvents(in: hooksData, command: command)
+        var status = CodexHookInstallationStatus(
             codexDirectory: codexDirectory,
             configURL: configURL,
             hooksURL: hooksURL,
             manifestURL: manifestURL,
             hooksBinaryURL: resolvedHooksBinaryURL,
             featureFlagEnabled: CodexHookInstaller.isCodexHooksFeatureEnabled(in: configContents),
-            managedHooksPresent: managedHooksPresent,
+            managedHooksPresent: !events.isEmpty,
             manifest: manifest
         )
+        status.installedEventNames = events
+        return status
     }
 
     @discardableResult
@@ -111,30 +120,31 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         )
 
         if featureMutation.changed {
-            if fileManager.fileExists(atPath: configURL.path) {
-                try backupFile(at: configURL)
-            }
+            try backupFile(at: configURL)
             try featureMutation.contents.write(to: configURL, atomically: true, encoding: .utf8)
         }
-        if hooksMutation.changed {
-            if fileManager.fileExists(atPath: hooksURL.path) {
-                try backupFile(at: hooksURL)
-            }
-            if let hooksData = hooksMutation.contents {
-                try hooksData.write(to: hooksURL, options: .atomic)
-            }
+        if hooksMutation.changed, let hooksData = hooksMutation.contents {
+            try backupFile(at: hooksURL)
+            try hooksData.write(to: hooksURL, options: .atomic)
         }
 
-        let manifest = CodexHookInstallerManifest(
+        var manifest = CodexHookInstallerManifest(
             hookCommand: command,
             enabledCodexHooksFeature: featureMutation.featureEnabledByInstaller
+                || previousManifest?.enabledCodexHooksFeature == true
         )
+        manifest.previouslyDisabled = featureMutation.featureEnabledByInstaller
+            ? CodexHookInstaller.hasDisabledFeature(in: existingConfig)
+            : previousManifest?.previouslyDisabled
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(manifest).write(to: manifestURL, options: .atomic)
 
-        return try status(hooksBinaryURL: installedHooksBinaryURL)
+        var result = try status(hooksBinaryURL: installedHooksBinaryURL)
+        result.didUpdateHooks = hooksMutation.changed
+        result.didEnableFeature = featureMutation.featureEnabledByInstaller
+        return result
     }
 
     @discardableResult
@@ -151,9 +161,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         )
 
         if hooksMutation.changed {
-            if fileManager.fileExists(atPath: hooksURL.path) {
-                try backupFile(at: hooksURL)
-            }
+            try backupFile(at: hooksURL)
             if let hooksData = hooksMutation.contents {
                 try hooksData.write(to: hooksURL, options: .atomic)
             } else if fileManager.fileExists(atPath: hooksURL.path) {
@@ -166,12 +174,13 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         // leave the config exactly as it found it.
         if let manifest, manifest.enabledCodexHooksFeature, !hooksMutation.hasRemainingHooks {
             let existingConfig = try readTextIfPresent(configURL) ?? ""
-            let featureMutation = CodexHookInstaller.disableCodexHooksFeatureIfManaged(in: existingConfig)
+            let featureMutation = CodexHookInstaller.disableCodexHooksFeatureIfManaged(
+                in: existingConfig,
+                restoreDisabled: manifest.previouslyDisabled == true
+            )
 
             if featureMutation.changed {
-                if fileManager.fileExists(atPath: configURL.path) {
-                    try backupFile(at: configURL)
-                }
+                try backupFile(at: configURL)
                 try featureMutation.contents.write(to: configURL, atomically: true, encoding: .utf8)
             }
         }

@@ -5,7 +5,7 @@ import Testing
 
 /// Installing or removing this tool's hooks must never rewrite entries that
 /// another product wrote: an entry is recognized only by this tool's own
-/// command or status message, so a foreign hook — whatever it looks like —
+/// command, so a foreign hook — whatever it looks like —
 /// survives both flows untouched.
 @Suite("Hook isolation")
 struct HookIsolationTests {

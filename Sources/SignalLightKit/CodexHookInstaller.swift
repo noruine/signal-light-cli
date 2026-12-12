@@ -5,6 +5,7 @@ public struct CodexHookInstallerManifest: Equatable, Codable, Sendable {
 
     public var hookCommand: String
     public var enabledCodexHooksFeature: Bool
+    public var previouslyDisabled: Bool?
     public var installedAt: Date
 
     public init(
@@ -71,15 +72,10 @@ public enum CodexHookInstallerError: Error, LocalizedError {
 }
 
 public enum CodexHookInstaller {
-    public static let managedStatusMessage = "Managed by signal-light"
     public static let managedTimeout = 5
     private static let currentFeatureKey = CodexHooksFeatureFlagKey.current.rawValue
     private static let legacyFeatureKey = CodexHooksFeatureFlagKey.legacy.rawValue
 
-    // The minimum event set that drives the signal light's four buckets, plus
-    // the two turn/session-end events that would otherwise leave the light
-    // stuck on running. Codex supports PreToolUse/PostToolUse and the
-    // compaction/subagent events too, but the light doesn't consume them.
     private static let eventSpecs: [(name: String, matcher: String?, timeout: Int?)] = [
         // `compact` fires mid-turn before Codex immediately continues. Treating
         // it as a new idle session would hide work until the turn ends.
@@ -124,12 +120,12 @@ public enum CodexHookInstaller {
                 hooksObject[eventName] = value
                 continue
             }
-            let cleanedGroups = sanitizeForInstall(
-                groups: existingGroups,
-                replacingCommand: hookCommand,
-                previousCommand: previousHookCommand
+            let cleanedGroups = HookGroups.removingCommands(
+                from: existingGroups,
+                current: hookCommand,
+                previous: previousHookCommand
             )
-            if !cleanedGroups.isEmpty {
+            if !cleanedGroups.isEmpty || existingGroups.isEmpty {
                 hooksObject[eventName] = cleanedGroups
             }
         }
@@ -139,12 +135,7 @@ public enum CodexHookInstaller {
                 throw CodexHookInstallerError.invalidHookStructure
             }
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(
-                groups: existingGroups,
-                replacingCommand: hookCommand,
-                previousCommand: previousHookCommand
-            )
-            hooksObject[spec.name] = cleanedGroups + [
+            hooksObject[spec.name] = existingGroups + [
                 managedGroup(matcher: spec.matcher, hookCommand: hookCommand, timeout: spec.timeout)
             ]
         }
@@ -177,14 +168,9 @@ public enum CodexHookInstaller {
         // managed hooks under events the minimal set no longer uses.
         for eventName in Array(hooksObject.keys) {
             guard let existingGroups = hooksObject[eventName] as? [Any] else { continue }
-            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
-
-            // Only a matching command counts as a change. A file whose hooks
-            // all belong to somebody else must stay byte-for-byte untouched.
-            if containsManagedHook(in: existingGroups, managedCommand: managedCommand) {
-                mutated = true
-            }
-
+            guard HookGroups.containsCommand(managedCommand, in: existingGroups) else { continue }
+            mutated = true
+            let cleanedGroups = HookGroups.removingCommands(from: existingGroups, current: managedCommand)
             if cleanedGroups.isEmpty {
                 hooksObject.removeValue(forKey: eventName)
             } else {
@@ -201,10 +187,10 @@ public enum CodexHookInstaller {
             return CodexHookFileMutation(contents: existingData, changed: false, hasRemainingHooks: true)
         }
 
-        // Every hook was ours and is gone: the file itself has nothing left
-        // to hold, so `nil` asks the caller to delete it.
         if hooksObject.isEmpty {
-            return CodexHookFileMutation(contents: nil, changed: true, hasRemainingHooks: false)
+            rootObject.removeValue(forKey: "hooks")
+            let contents = rootObject.isEmpty ? nil : try serialize(rootObject)
+            return CodexHookFileMutation(contents: contents, changed: true, hasRemainingHooks: false)
         }
 
         rootObject["hooks"] = hooksObject
@@ -233,7 +219,7 @@ public enum CodexHookInstaller {
                 )
             }
 
-            lines[hooksIndex] = "\(featureKey) = true"
+            lines[hooksIndex] = setFeatureValue(true, in: lines[hooksIndex])
             removeFeatureLine(alternateFeatureKey, from: &lines)
             return CodexFeatureMutation(
                 contents: lines.joined(separator: "\n"),
@@ -275,17 +261,41 @@ public enum CodexHookInstaller {
         )
     }
 
+    private static func setFeatureValue(_ enabled: Bool, in line: String) -> String {
+        var updated = line
+        if let range = updated.range(of: enabled ? "false" : "true") {
+            updated.replaceSubrange(range, with: String(enabled))
+        }
+        return updated
+    }
+
+    static func hasDisabledFeature(in contents: String) -> Bool {
+        let lines = contents.components(separatedBy: "\n")
+        return [currentFeatureKey, legacyFeatureKey].contains { featureValue(for: $0, lines: lines) == false }
+    }
+
     /// Removes hook feature flags that were previously enabled by the managed installer.
-    public static func disableCodexHooksFeatureIfManaged(in contents: String) -> CodexFeatureMutation {
+    public static func disableCodexHooksFeatureIfManaged(
+        in contents: String,
+        restoreDisabled: Bool = false
+    ) -> CodexFeatureMutation {
         var lines = contents.components(separatedBy: "\n")
-        guard let featuresRange = sectionRange(named: "features", lines: lines) else {
+        guard !lines.contains(where: { line in
+            let header = line.trimmingCharacters(in: .whitespaces)
+            return header.hasPrefix("[hooks") || header.hasPrefix("[[hooks") || header.hasPrefix("hooks.")
+        }), let featuresRange = sectionRange(named: "features", lines: lines) else {
             return CodexFeatureMutation(contents: contents, changed: false, featureEnabledByInstaller: false)
         }
 
         var removedFeatureFlag = false
         for key in [currentFeatureKey, legacyFeatureKey] {
-            if let index = lineIndex(ofKey: key, inSection: "features", lines: lines) {
-                lines.remove(at: index)
+            if featureValue(for: key, lines: lines) == true,
+               let index = lineIndex(ofKey: key, inSection: "features", lines: lines) {
+                if restoreDisabled {
+                    lines[index] = setFeatureValue(false, in: lines[index])
+                } else {
+                    lines.remove(at: index)
+                }
                 removedFeatureFlag = true
             }
         }
@@ -298,7 +308,8 @@ public enum CodexHookInstaller {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
 
-        if remainingFeatureLines.isEmpty, let featuresHeaderIndex = lines.firstIndex(of: "[features]") {
+        let featuresHeaderIndex = updatedRange.lowerBound
+        if remainingFeatureLines.isEmpty, lines[featuresHeaderIndex] == "[features]" {
             lines.remove(at: featuresHeaderIndex)
             if featuresHeaderIndex < lines.count, lines[featuresHeaderIndex].isEmpty {
                 lines.remove(at: featuresHeaderIndex)
@@ -355,62 +366,10 @@ public enum CodexHookInstaller {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
-    private static func sanitize(groups: [Any], managedCommand: String?) -> [Any] {
-        groups.compactMap { item -> Any? in
-            guard var group = item as? [String: Any],
-                  let existingHooks = group["hooks"] as? [Any] else {
-                return item
-            }
-
-            let filteredHooks = existingHooks.filter { hook in
-                guard let hook = hook as? [String: Any] else { return true }
-                return !isManagedHook(hook, managedCommand: managedCommand)
-            }
-            guard filteredHooks.count != existingHooks.count else { return item }
-            guard !filteredHooks.isEmpty else { return nil }
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func sanitizeForInstall(
-        groups: [Any],
-        replacingCommand: String,
-        previousCommand: String?
-    ) -> [Any] {
-        groups.compactMap { item -> Any? in
-            guard var group = item as? [String: Any],
-                  let existingHooks = group["hooks"] as? [Any] else {
-                return item
-            }
-
-            let filteredHooks = existingHooks.filter { hook in
-                guard let hook = hook as? [String: Any] else { return true }
-                return !isManagedHook(hook, managedCommand: replacingCommand)
-                    && !isManagedHook(hook, managedCommand: previousCommand)
-            }
-            guard filteredHooks.count != existingHooks.count else { return item }
-            guard !filteredHooks.isEmpty else { return nil }
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func containsManagedHook(in groups: [Any], managedCommand: String?) -> Bool {
-        groups.contains { item in
-            guard let group = item as? [String: Any],
-                  let hooks = group["hooks"] as? [Any] else {
-                return false
-            }
-
-            return hooks.contains { hook in
-                guard let hook = hook as? [String: Any] else {
-                    return false
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand)
-            }
-        }
+    static func installedEvents(in data: Data?, command: String) throws -> [String] {
+        let root = try loadRootObject(from: data)
+        let hooks = root["hooks"] as? [String: Any] ?? [:]
+        return HookGroups.installedEvents(in: hooks, command: command, orderedBy: managedEventNames)
     }
 
     private static func managedGroup(matcher: String?, hookCommand: String, timeout: Int?) -> [String: Any] {
@@ -431,28 +390,18 @@ public enum CodexHookInstaller {
         return group
     }
 
-    private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
-        if let statusMessage = hook["statusMessage"] as? String,
-           statusMessage == managedStatusMessage {
-            return true
-        }
-
-        guard let managedCommand else {
-            return false
-        }
-
-        return hook["command"] as? String == managedCommand
-    }
-
     private static func sectionRange(named section: String, lines: [String]) -> Range<Int>? {
-        guard let headerIndex = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "[\(section)]" }) else {
+        guard let headerIndex = lines.firstIndex(where: { line in
+            let header = line.prefix { $0 != "#" }.trimmingCharacters(in: .whitespacesAndNewlines)
+            return header == "[\(section)]"
+        }) else {
             return nil
         }
 
         var endIndex = lines.count
         for index in (headerIndex + 1)..<lines.count {
             let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
+            if trimmed.hasPrefix("["), trimmed.contains("]") {
                 endIndex = index
                 break
             }

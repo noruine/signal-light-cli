@@ -179,35 +179,30 @@ enum HooksAgentSupport {
                 managedHooksPresent: status.managedHooksPresent,
                 didRemove: false,
                 configDirectory: status.claudeDirectory,
-                eventNames: ClaudeHookInstaller.managedEventNames,
+                eventNames: status.installedEventNames,
                 notes: status.hasClaudeIslandHooks
                     ? ["claude-island 的 hooks 也在，两边会一起触发。"]
                     : []
             )
         case .codex:
             let manager = CodexHookInstallationManager(managedHooksBinaryURL: paths.hooksBinaryURL)
-            let wasInstalled = (try? manager.status(hooksBinaryURL: paths.hooksBinaryURL))?.managedHooksPresent ?? false
             let status = try translatingConfigErrors(
                 file: manager.codexDirectory.appendingPathComponent("hooks.json")
             ) {
                 try manager.install(hooksBinaryURL: source)
             }
             var notes: [String] = []
-            if status.manifest?.enabledCodexHooksFeature == true {
+            if status.didEnableFeature {
                 notes.append("同时在 config.toml 里开启 Codex 的 hooks 开关。")
             }
-            // Non-managed Codex hooks are skipped until trusted once; without
-            // this the user sees "已接入" while the light stays dark. Only for
-            // a fresh install — repeating the instruction on every re-install
-            // is noise the user has already read.
-            if !wasInstalled {
-                notes.append("还需要在 Codex 里运行 /hooks 并确认信任，它才会生效。")
+            if status.didUpdateHooks {
+                notes.append("请在 Codex 中运行 /hooks，检查新增或变更的钩子并确认信任。")
             }
             return Report(
                 managedHooksPresent: status.managedHooksPresent,
                 didRemove: false,
                 configDirectory: status.codexDirectory,
-                eventNames: CodexHookInstaller.managedEventNames,
+                eventNames: status.installedEventNames,
                 notes: notes
             )
         }
@@ -218,7 +213,10 @@ enum HooksAgentSupport {
             do {
                 guard try status(agent, paths: paths).managedHooksPresent else { continue }
                 terminal.progress("    • 同步 \(agent.displayName) hooks…")
-                _ = try install(agent, paths: paths)
+                let report = try install(agent, paths: paths)
+                for note in report.notes {
+                    terminal.progress("      \(note)")
+                }
                 terminal.progress("    • \(agent.displayName) hooks 已同步")
             } catch {
                 terminal.warn(
@@ -291,7 +289,7 @@ enum HooksAgentSupport {
                 managedHooksPresent: status.managedHooksPresent,
                 didRemove: false,
                 configDirectory: status.claudeDirectory,
-                eventNames: ClaudeHookInstaller.managedEventNames,
+                eventNames: status.installedEventNames,
                 notes: status.hasClaudeIslandHooks ? ["也有 claude-island 的 hooks。"] : []
             )
         case .codex:
@@ -309,7 +307,7 @@ enum HooksAgentSupport {
                 managedHooksPresent: status.managedHooksPresent,
                 didRemove: false,
                 configDirectory: status.codexDirectory,
-                eventNames: CodexHookInstaller.managedEventNames,
+                eventNames: status.installedEventNames,
                 notes: notes
             )
         }
@@ -392,14 +390,25 @@ enum HooksReportPrinter {
     }
 
     static func printStatus(_ report: HooksAgentSupport.Report, agent: HookAgent, terminal: Terminal) {
-        let state = report.managedHooksPresent
-            ? terminal.success("已接入")
-            : terminal.dimmed("未接入")
+        let expected = agent == .claude ? ClaudeHookInstaller.managedEventNames : CodexHookInstaller.managedEventNames
+        let missing = expected.filter { !report.eventNames.contains($0) }
+        let state: String
+        if !report.managedHooksPresent {
+            state = terminal.dimmed("未接入")
+        } else if missing.isEmpty {
+            state = terminal.success("已接入")
+        } else {
+            state = "接入不完整"
+        }
         // The colored dot already carries the state; without color it would
         // just duplicate the word next to it ("[off] 未接入").
-        let marker = terminal.useColor ? "\(terminal.statusDot(report.managedHooksPresent)) " : ""
+        let marker = terminal.useColor ? "\(terminal.statusDot(missing.isEmpty)) " : ""
         terminal.out("\(marker)\(agent.displayName)  \(state)")
         printDetails(report, terminal: terminal)
+        if report.managedHooksPresent, !missing.isEmpty {
+            terminal.out("    缺少事件  \(missing.joined(separator: " / "))")
+            terminal.out("    可运行 signal-light hooks install \(agent.rawValue) 补全。")
+        }
     }
 
     private static func printDetails(_ report: HooksAgentSupport.Report, terminal: Terminal) {

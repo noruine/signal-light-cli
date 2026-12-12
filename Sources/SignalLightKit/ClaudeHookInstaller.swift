@@ -92,13 +92,13 @@ public enum ClaudeHookInstaller {
                 hooksObject[eventName] = value
                 continue
             }
-            let cleanedGroups = sanitizeForInstall(
-                groups: existingGroups,
-                replacingCommand: hookCommand,
-                previousCommand: previousHookCommand
+            let cleanedGroups = HookGroups.removingCommands(
+                from: existingGroups,
+                current: hookCommand,
+                previous: previousHookCommand
             )
 
-            if !cleanedGroups.isEmpty {
+            if !cleanedGroups.isEmpty || existingGroups.isEmpty {
                 hooksObject[eventName] = cleanedGroups
             }
         }
@@ -108,12 +108,9 @@ public enum ClaudeHookInstaller {
                 throw ClaudeHookInstallerError.invalidHookStructure
             }
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(
-                groups: existingGroups,
-                replacingCommand: hookCommand,
-                previousCommand: previousHookCommand
-            )
-            hooksObject[spec.name] = cleanedGroups + [managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand)]
+            hooksObject[spec.name] = existingGroups + [
+                managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand)
+            ]
         }
 
         rootObject["hooks"] = hooksObject
@@ -164,14 +161,9 @@ public enum ClaudeHookInstaller {
         // managed hooks under events the minimal set no longer uses.
         for eventName in Array(hooksObject.keys) {
             guard let existingGroups = hooksObject[eventName] as? [Any] else { continue }
-            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
-
-            // Only a matching command counts as a change. A file whose hooks
-            // all belong to somebody else must stay byte-for-byte untouched.
-            if containsManagedHook(in: existingGroups, managedCommand: managedCommand) {
-                mutated = true
-            }
-
+            guard HookGroups.containsCommand(managedCommand, in: existingGroups) else { continue }
+            mutated = true
+            let cleanedGroups = HookGroups.removingCommands(from: existingGroups, current: managedCommand)
             if cleanedGroups.isEmpty {
                 hooksObject.removeValue(forKey: eventName)
             } else {
@@ -227,62 +219,11 @@ public enum ClaudeHookInstaller {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
-    private static func sanitize(groups: [Any], managedCommand: String?) -> [Any] {
-        groups.compactMap { item -> Any? in
-            guard var group = item as? [String: Any],
-                  let existingHooks = group["hooks"] as? [Any] else {
-                return item
-            }
-
-            let filteredHooks = existingHooks.filter { hook in
-                guard let hook = hook as? [String: Any] else { return true }
-                return !isManagedHook(hook, managedCommand: managedCommand)
-            }
-            guard filteredHooks.count != existingHooks.count else { return item }
-            guard !filteredHooks.isEmpty else { return nil }
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func sanitizeForInstall(
-        groups: [Any],
-        replacingCommand: String,
-        previousCommand: String?
-    ) -> [Any] {
-        groups.compactMap { item -> Any? in
-            guard var group = item as? [String: Any],
-                  let existingHooks = group["hooks"] as? [Any] else {
-                return item
-            }
-
-            let filteredHooks = existingHooks.filter { hook in
-                guard let hook = hook as? [String: Any] else { return true }
-                return !isManagedHook(hook, managedCommand: replacingCommand)
-                    && !isManagedHook(hook, managedCommand: previousCommand)
-            }
-            guard filteredHooks.count != existingHooks.count else { return item }
-            guard !filteredHooks.isEmpty else { return nil }
-            group["hooks"] = filteredHooks
-            return group
-        }
-    }
-
-    private static func containsManagedHook(in groups: [Any], managedCommand: String?) -> Bool {
-        groups.contains { item in
-            guard let group = item as? [String: Any],
-                  let hooks = group["hooks"] as? [Any] else {
-                return false
-            }
-
-            return hooks.contains { hook in
-                guard let hook = hook as? [String: Any] else {
-                    return false
-                }
-
-                return isManagedHook(hook, managedCommand: managedCommand)
-            }
-        }
+    static func inspectHooks(in data: Data?, command: String) throws -> (events: [String], hasIsland: Bool) {
+        let root = try loadRootObject(from: data)
+        let hooks = root["hooks"] as? [String: Any] ?? [:]
+        let events = HookGroups.installedEvents(in: hooks, command: command, orderedBy: managedEventNames)
+        return (events, containsClaudeIslandHook(in: hooks))
     }
 
     private static func containsClaudeIslandHook(in hooksObject: [String: Any]) -> Bool {
@@ -328,13 +269,6 @@ public enum ClaudeHookInstaller {
         }
 
         return group
-    }
-
-    private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
-        guard let managedCommand, let command = hook["command"] as? String else {
-            return false
-        }
-        return command == managedCommand
     }
 
     private static func shellQuote(_ string: String) -> String {
