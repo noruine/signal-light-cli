@@ -32,7 +32,7 @@ enum InteractiveMenu {
                     snapshot = StatusSnapshot.current(paths: paths)
                     let state = MenuState(paths: paths, snapshot: snapshot)
                     return buildItems(state: state, snapshot: snapshot, paths: paths, terminal: terminal)
-                }
+                },
             )
         }
     }
@@ -54,7 +54,7 @@ enum InteractiveMenu {
         state: MenuState,
         snapshot: StatusSnapshot,
         paths: SignalLightDaemonPaths,
-        terminal: Terminal
+        terminal: Terminal,
     ) -> [MenuChoice] {
         var items: [MenuChoice] = []
 
@@ -104,7 +104,7 @@ enum InteractiveMenu {
             items.append(MenuChoice(
                 "\(terminal.emoji(CLIGlyph.cleanup))卸载",
                 crumb: "卸载",
-                shouldExitAfter: { !FileManager.default.fileExists(atPath: paths.binURL.path) }
+                shouldExitAfter: { !FileManager.default.fileExists(atPath: paths.binURL.path) },
             ) {
                 await MenuCommandRunner.run(["uninstall"], terminal: terminal)
             })

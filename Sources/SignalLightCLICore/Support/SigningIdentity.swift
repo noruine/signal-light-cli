@@ -28,7 +28,7 @@ enum SigningIdentity {
     static func isAvailable(processRunner: ProcessRunning = SystemProcessRunner()) -> Bool {
         guard let result = try? processRunner.run(
             security,
-            arguments: ["find-identity", "-v", "-p", "codesigning"]
+            arguments: ["find-identity", "-v", "-p", "codesigning"],
         ) else {
             return false
         }
@@ -43,12 +43,12 @@ enum SigningIdentity {
     static func importIdentity(
         storeDirectory: URL,
         keychain: URL,
-        processRunner: ProcessRunning = SystemProcessRunner()
+        processRunner: ProcessRunning = SystemProcessRunner(),
     ) throws -> URL {
         guard FileManager.default.fileExists(atPath: keychain.path) else {
             throw CLIError(
                 "找不到登录钥匙串：\(PathText.abbreviated(keychain))。签名身份要导入那里，请确认钥匙串存在后重试。",
-                exitCode: .noInput
+                exitCode: .noInput,
             )
         }
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
@@ -75,7 +75,7 @@ enum SigningIdentity {
                 "-addext", "extendedKeyUsage=codeSigning",
             ],
             failureContext: "生成自签名证书失败",
-            processRunner: processRunner
+            processRunner: processRunner,
         )
         try runChecked(
             openssl,
@@ -84,7 +84,7 @@ enum SigningIdentity {
                 "-out", p12URL.path, "-passout", "pass:\(password)",
             ],
             failureContext: "打包签名身份失败",
-            processRunner: processRunner
+            processRunner: processRunner,
         )
         // Read the package back before `security` ever sees it, so a bad
         // export fails as what it is instead of surfacing as an import error.
@@ -92,25 +92,27 @@ enum SigningIdentity {
             openssl,
             arguments: ["pkcs12", "-info", "-noout", "-in", p12URL.path, "-passin", "pass:\(password)"],
             failureContext: "校验打包好的签名身份失败",
-            processRunner: processRunner
+            processRunner: processRunner,
         )
         // `-A` plus `-T codesign` lets codesign use the key without asking
         // for authorization on every signature.
         let imported = try processRunner.run(
             security,
-            arguments: ["import", p12URL.path, "-k", keychain.path, "-P", password, "-T", codesign.path, "-A"]
+            arguments: ["import", p12URL.path, "-k", keychain.path, "-P", password, "-T", codesign.path, "-A"],
         )
         guard imported.exitCode == 0 else {
             // Leave nothing half-done: without the keychain entry the
             // certificate is scrap, and the next attempt regenerates both.
             try? FileManager.default.removeItem(at: certURL)
-            if let leftovers = try? FileManager.default.contentsOfDirectory(atPath: storeDirectory.path), leftovers.isEmpty {
+            if let leftovers = try? FileManager.default.contentsOfDirectory(atPath: storeDirectory.path),
+               leftovers.isEmpty
+            {
                 try? FileManager.default.removeItem(at: storeDirectory)
             }
             let detail = (imported.stderr + imported.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
             throw CLIError(
                 "导入签名身份失败\(detail.isEmpty ? "" : "：\(detail)")。这次没有留下任何文件，可直接重试。",
-                exitCode: .software
+                exitCode: .software,
             )
         }
         return certURL
@@ -123,11 +125,11 @@ enum SigningIdentity {
     static func trustIdentity(
         certURL: URL,
         keychain: URL,
-        processRunner: ProcessRunning = SystemProcessRunner()
+        processRunner: ProcessRunning = SystemProcessRunner(),
     ) throws -> Bool {
         let result = try processRunner.run(
             security,
-            arguments: ["add-trusted-cert", "-r", "trustRoot", "-p", "codeSign", "-k", keychain.path, certURL.path]
+            arguments: ["add-trusted-cert", "-r", "trustRoot", "-p", "codeSign", "-k", keychain.path, certURL.path],
         )
         return result.exitCode == 0
     }
@@ -140,12 +142,13 @@ enum SigningIdentity {
     static func removeIdentity(
         storeDirectory: URL,
         keychain: URL,
-        processRunner: ProcessRunning = SystemProcessRunner()
+        processRunner: ProcessRunning = SystemProcessRunner(),
     ) -> (trustRemoved: Bool, identityRemoved: Bool) {
         let certURL = storeDirectory.appendingPathComponent("cert.pem")
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: certURL.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
-              let fingerprint = certificateFingerprint(at: certURL, processRunner: processRunner) else {
+              let fingerprint = certificateFingerprint(at: certURL, processRunner: processRunner)
+        else {
             return (false, false)
         }
 
@@ -156,7 +159,7 @@ enum SigningIdentity {
         var identityRemoved = false
         if let result = try? processRunner.run(
             security,
-            arguments: ["delete-identity", "-Z", fingerprint, keychain.path]
+            arguments: ["delete-identity", "-Z", fingerprint, keychain.path],
         ) {
             identityRemoved = result.exitCode == 0
         }
@@ -165,13 +168,14 @@ enum SigningIdentity {
 
     private static func certificateFingerprint(at certificateURL: URL, processRunner: ProcessRunning) -> String? {
         guard let result = try? processRunner.run(
-            openssl,
-            arguments: ["x509", "-in", certificateURL.path, "-noout", "-fingerprint", "-sha256"]
-        ), result.exitCode == 0,
+                  openssl,
+                  arguments: ["x509", "-in", certificateURL.path, "-noout", "-fingerprint", "-sha256"],
+              ), result.exitCode == 0,
               let fingerprintLine = (result.stdout + result.stderr)
                   .split(whereSeparator: \.isNewline)
                   .first(where: { $0.localizedCaseInsensitiveContains("sha256 fingerprint=") }),
-              let separator = fingerprintLine.firstIndex(of: "=") else {
+              let separator = fingerprintLine.firstIndex(of: "=")
+        else {
             return nil
         }
 
@@ -179,7 +183,8 @@ enum SigningIdentity {
             .filter { $0 != ":" && !$0.isWhitespace }
             .uppercased()
         guard fingerprint.count == 64,
-              fingerprint.allSatisfy({ $0.isHexDigit }) else {
+              fingerprint.allSatisfy(\.isHexDigit)
+        else {
             return nil
         }
         return fingerprint
@@ -197,7 +202,7 @@ enum SigningIdentity {
             codesign,
             arguments: ["--force", "--sign", name, binary.path],
             failureContext: "签名 \(binary.lastPathComponent) 失败",
-            processRunner: processRunner
+            processRunner: processRunner,
         )
     }
 
@@ -205,7 +210,7 @@ enum SigningIdentity {
         _ executableURL: URL,
         arguments: [String],
         failureContext: String,
-        processRunner: ProcessRunning
+        processRunner: ProcessRunning,
     ) throws {
         let result = try processRunner.run(executableURL, arguments: arguments)
         guard result.exitCode == 0 else {

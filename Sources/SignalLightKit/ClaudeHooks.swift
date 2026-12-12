@@ -21,7 +21,7 @@ public struct ClaudeHookPayload: Codable, Sendable, Equatable {
         sessionID: String,
         source: String? = nil,
         toolName: String? = nil,
-        agentID: String? = nil
+        agentID: String? = nil,
     ) {
         self.cwd = cwd
         self.hookEventName = hookEventName

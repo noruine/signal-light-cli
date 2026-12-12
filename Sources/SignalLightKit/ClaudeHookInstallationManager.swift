@@ -17,7 +17,7 @@ public struct ClaudeHookInstallationStatus: Equatable, Sendable {
         hooksBinaryURL: URL?,
         managedHooksPresent: Bool,
         hasClaudeIslandHooks: Bool,
-        manifest: ClaudeHookInstallerManifest?
+        manifest: ClaudeHookInstallerManifest?,
     ) {
         self.claudeDirectory = claudeDirectory
         self.settingsURL = settingsURL
@@ -43,7 +43,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         claudeDirectory: URL = ClaudeConfigDirectory.resolved(),
         managedHooksBinaryURL: URL = ManagedHooksBinary.defaultURL(),
         hookSource: String = "claude",
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
     ) {
         self.claudeDirectory = claudeDirectory
         // Deliberately NOT `standardizedFileURL`: Foundation's standardization
@@ -75,7 +75,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
             hooksBinaryURL: resolvedHooksBinaryURL,
             managedHooksPresent: !events.isEmpty,
             hasClaudeIslandHooks: inspection.hasIsland,
-            manifest: manifest
+            manifest: manifest,
         )
         status.installedEventNames = events
         return status
@@ -92,7 +92,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let installedHooksBinaryURL = try ManagedHooksBinary.install(
             from: hooksBinaryURL,
             to: managedHooksBinaryURL,
-            fileManager: fileManager
+            fileManager: fileManager,
         )
         // Built from the destination we asked for, not from `install`'s
         // re-standardized return value — see the init comment for why the
@@ -102,7 +102,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let mutation = try ClaudeHookInstaller.installSettingsJSON(
             existingData: existingSettings,
             hookCommand: command,
-            previousHookCommand: previousManifest?.hookCommand
+            previousHookCommand: previousManifest?.hookCommand,
         )
 
         if mutation.changed {
@@ -131,7 +131,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let existingSettings = try readIfPresent(settingsURL)
         let mutation = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: existingSettings,
-            managedCommand: resolvedManagedCommand(manifest: manifest)
+            managedCommand: resolvedManagedCommand(manifest: manifest),
         )
 
         if mutation.changed {

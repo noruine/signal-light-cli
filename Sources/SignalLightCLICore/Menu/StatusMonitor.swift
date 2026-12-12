@@ -4,7 +4,7 @@ import SignalLightKit
 
 /// Shows the current status in the menu and refreshes it while the user reads.
 enum StatusMonitor {
-    private static let refreshIntervalMilliseconds: Int32 = 1_000
+    private static let refreshIntervalMilliseconds: Int32 = 1000
 
     static func run(terminal: Terminal) {
         guard let original = RawMode.enter() else {
@@ -30,7 +30,7 @@ enum StatusMonitor {
                     terminal: terminal,
                     includeHeading: false,
                 ),
-                bar: footer
+                bar: footer,
             ))
             if shouldReturnToMenu() { return }
         }
@@ -43,7 +43,7 @@ enum StatusMonitor {
         var byte: UInt8 = 0
         guard read(STDIN_FILENO, &byte, 1) == 1 else { return true }
         switch byte {
-        case 0x03, 0x04, 0x71, 0x51:  // Ctrl-C, Ctrl-D, q, Q
+        case 0x03, 0x04, 0x71, 0x51: // Ctrl-C, Ctrl-D, q, Q
             return true
         case 0x1B:
             if case .lone = RawMode.classifyEscape() { return true }

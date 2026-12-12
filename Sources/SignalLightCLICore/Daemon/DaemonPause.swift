@@ -16,7 +16,7 @@ enum DaemonPause {
         terminal: Terminal,
         control: LaunchAgentControl,
         shutdownTimeout: TimeInterval = 5,
-        _ body: () async throws -> T
+        _ body: () async throws -> T,
     ) async throws -> T {
         let wasLoaded = control.jobInfo().isLoaded
 

@@ -1,13 +1,12 @@
 import Foundation
-import Testing
-
 @testable import SignalLightCLICore
 import SignalLightKit
+import Testing
 
 @Suite("Audit inventory")
 struct AuditTests {
-    @Test("Owned files display beneath their managed directory")
-    func inventoryLabelsShowDirectoryTree() {
+    @Test
+    func `Owned files display beneath their managed directory`() {
         let paths = SignalLightDaemonPaths(home: URL(fileURLWithPath: "/tmp/audit-home"))
         let directories = Set(paths.pruneDirsIfEmpty.map(\.standardizedFileURL.path))
 

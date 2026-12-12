@@ -16,7 +16,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "SignalLightKit"
+            name: "SignalLightKit",
         ),
         .executableTarget(
             name: "SignalLightCLI",
@@ -32,26 +32,26 @@ let package = Package(
                     "-Xlinker", "Sources/SignalLightCLI/Resources/Info.plist",
                 ]),
                 .linkedFramework("CoreBluetooth"),
-            ]
+            ],
         ),
         .target(
             name: "SignalLightCLICore",
             dependencies: [
                 "SignalLightKit",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
-            ]
+            ],
         ),
         .executableTarget(
             name: "SignalLightHooks",
-            dependencies: ["SignalLightKit"]
+            dependencies: ["SignalLightKit"],
         ),
         .testTarget(
             name: "SignalLightKitTests",
-            dependencies: ["SignalLightKit"]
+            dependencies: ["SignalLightKit"],
         ),
         .testTarget(
             name: "SignalLightCLITests",
-            dependencies: ["SignalLightCLICore"]
+            dependencies: ["SignalLightCLICore"],
         ),
-    ]
+    ],
 )

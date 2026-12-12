@@ -23,7 +23,7 @@ enum MenuSelector {
         context: () -> [String],
         footerHint: String,
         initialIndex: Int = 0,
-        refreshInterval: TimeInterval? = nil
+        refreshInterval: TimeInterval? = nil,
     ) -> Outcome {
         guard !items.isEmpty else { return .quit }
 
@@ -31,26 +31,48 @@ enum MenuSelector {
         // stdin isn't a TTY (reused in a pipe/test), fall back to a plain
         // numbered prompt so the menu still works.
         guard let original = RawMode.enter() else {
-            return numberFallback(items: items, terminal: terminal, trail: trail, rootSuffix: rootSuffix, context: context)
+            return numberFallback(
+                items: items,
+                terminal: terminal,
+                trail: trail,
+                rootSuffix: rootSuffix,
+                context: context,
+            )
         }
         defer {
             RawMode.restore(original)
-            print("\u{1B}[?25h", terminator: "")  // show cursor again
+            print("\u{1B}[?25h", terminator: "") // show cursor again
             fflush(stdout)
         }
-        print("\u{1B}[?25l", terminator: "")  // hide cursor while navigating
-        print("\u{1B}[2J", terminator: "")    // one full clear for a clean first paint
+        print("\u{1B}[?25l", terminator: "") // hide cursor while navigating
+        print("\u{1B}[2J", terminator: "") // one full clear for a clean first paint
 
         var selected = min(max(initialIndex, 0), items.count - 1)
         var currentContext = context()
-        render(items: items, selected: selected, terminal: terminal, trail: trail, rootSuffix: rootSuffix, context: { currentContext }, footerHint: footerHint)
+        render(
+            items: items,
+            selected: selected,
+            terminal: terminal,
+            trail: trail,
+            rootSuffix: rootSuffix,
+            context: { currentContext },
+            footerHint: footerHint,
+        )
         while true {
             switch readKey(timeoutMilliseconds: refreshInterval.map { Int32($0 * 1000) }) {
             case .refresh:
                 let updatedContext = context()
                 if updatedContext != currentContext {
                     currentContext = updatedContext
-                    render(items: items, selected: selected, terminal: terminal, trail: trail, rootSuffix: rootSuffix, context: { currentContext }, footerHint: footerHint)
+                    render(
+                        items: items,
+                        selected: selected,
+                        terminal: terminal,
+                        trail: trail,
+                        rootSuffix: rootSuffix,
+                        context: { currentContext },
+                        footerHint: footerHint,
+                    )
                 }
                 continue
             case .up:
@@ -62,16 +84,24 @@ enum MenuSelector {
             case let .number(number):
                 // Typing a row's number picks it outright, matching the
                 // "1. …" labels and the non-TTY fallback's behavior.
-                if (1...items.count).contains(number) {
+                if (1 ... items.count).contains(number) {
                     return .selected(number - 1)
                 }
             case .quit:
                 return .quit
             case .other:
-                continue  // ignore mouse reports and other unrelated input
+                continue // ignore mouse reports and other unrelated input
             }
             currentContext = context()
-            render(items: items, selected: selected, terminal: terminal, trail: trail, rootSuffix: rootSuffix, context: { currentContext }, footerHint: footerHint)
+            render(
+                items: items,
+                selected: selected,
+                terminal: terminal,
+                trail: trail,
+                rootSuffix: rootSuffix,
+                context: { currentContext },
+                footerHint: footerHint,
+            )
         }
     }
 
@@ -85,7 +115,7 @@ enum MenuSelector {
         rootSuffix: String? = nil,
         context: () -> [String],
         footerHint: String,
-        emit: (String) -> Void = { print($0, terminator: "") }
+        emit: (String) -> Void = { print($0, terminator: "") },
     ) {
         var body: [String] = []
         for (index, label) in items.enumerated() {
@@ -97,8 +127,15 @@ enum MenuSelector {
             }
         }
         ScreenLayout.paint(
-            ScreenLayout.lines(terminal: terminal, trail: trail, rootSuffix: rootSuffix, context: context(), body: body, bar: footerHint),
-            emit: emit
+            ScreenLayout.lines(
+                terminal: terminal,
+                trail: trail,
+                rootSuffix: rootSuffix,
+                context: context(),
+                body: body,
+                bar: footerHint,
+            ),
+            emit: emit,
         )
     }
 
@@ -117,22 +154,22 @@ enum MenuSelector {
         }
 
         var byte: UInt8 = 0
-        guard read(STDIN_FILENO, &byte, 1) == 1 else { return .quit }  // EOF
+        guard read(STDIN_FILENO, &byte, 1) == 1 else { return .quit } // EOF
 
         switch byte {
         case 0x0A, 0x0D:
             return .enter
-        case 0x03, 0x04, 0x71, 0x51:  // Ctrl-C, Ctrl-D, q, Q
+        case 0x03, 0x04, 0x71, 0x51: // Ctrl-C, Ctrl-D, q, Q
             return .quit
-        case 0x6B:  // k
+        case 0x6B: // k
             return .up
-        case 0x6A:  // j
+        case 0x6A: // j
             return .down
-        case 0x31...0x39:  // 1–9: the labels these rows are rendered with
+        case 0x31 ... 0x39: // 1–9: the labels these rows are rendered with
             return .number(Int(byte - 0x30))
         case 0x1B:
             switch RawMode.classifyEscape() {
-            case .lone: return .quit  // a real Esc backs out, same as q
+            case .lone: return .quit // a real Esc backs out, same as q
             case .up: return .up
             case .down: return .down
             case .left, .right, .otherSequence: return .other
@@ -144,7 +181,13 @@ enum MenuSelector {
 
     // MARK: - Non-TTY fallback
 
-    private static func numberFallback(items: [String], terminal: Terminal, trail: [String]?, rootSuffix: String?, context: () -> [String]) -> Outcome {
+    private static func numberFallback(
+        items: [String],
+        terminal: Terminal,
+        trail: [String]?,
+        rootSuffix: String?,
+        context: () -> [String],
+    ) -> Outcome {
         if let trail {
             terminal.out(terminal.menuBreadcrumb(trail, rootSuffix: trail.isEmpty ? rootSuffix : nil))
         }
@@ -157,7 +200,7 @@ enum MenuSelector {
         terminal.out("  q. 退出")
         guard let line = MenuPrompt.readLine("选一个： ") else { return .quit }
         if line.lowercased() == "q" { return .quit }
-        guard let index = Int(line), (1...items.count).contains(index) else { return .quit }
+        guard let index = Int(line), (1 ... items.count).contains(index) else { return .quit }
         return .selected(index - 1)
     }
 }

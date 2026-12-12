@@ -1,7 +1,6 @@
 import Foundation
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("Pair device selection")
 struct PairSelectionTests {
@@ -9,35 +8,35 @@ struct PairSelectionTests {
     private let devices = [
         SignalLightBLEDaemon.DiscoveredDevice(
             name: "signal-light kitchen",
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
         ),
         SignalLightBLEDaemon.DiscoveredDevice(
             name: "signal-light office",
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
         ),
     ]
 
-    @Test("A partial name must not choose the first of multiple devices")
-    func ambiguousNameIsRejected() {
+    @Test
+    func `A partial name must not choose the first of multiple devices`() {
         #expect(throws: CLIError.self) {
             try PairFlow.selectDevice(
                 from: devices,
                 terminal: terminal,
                 device: "signal-light",
                 first: false,
-                trail: nil
+                trail: nil,
             )
         }
     }
 
-    @Test("A full UUID selects the intended device")
-    func fullIdentifierSelectsOneDevice() throws {
+    @Test
+    func `A full UUID selects the intended device`() throws {
         let selected = try PairFlow.selectDevice(
             from: devices,
             terminal: terminal,
             device: "00000000-0000-0000-0000-000000000002",
             first: false,
-            trail: nil
+            trail: nil,
         )
 
         #expect(selected == devices[1])

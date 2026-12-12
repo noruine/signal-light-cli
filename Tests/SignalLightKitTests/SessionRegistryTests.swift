@@ -1,7 +1,6 @@
 import Foundation
-import Testing
-
 @testable import SignalLightKit
+import Testing
 
 @Suite("Session registry")
 struct SessionRegistryTests {
@@ -9,45 +8,45 @@ struct SessionRegistryTests {
         _ kind: HookEvent.Kind,
         session: String = "s1",
         source: HookEvent.Source = .claude,
-        question: Bool = false
+        question: Bool = false,
     ) -> HookEvent {
         HookEvent(source: source, kind: kind, sessionID: session, isQuestion: question)
     }
 
-    @Test("A submitted prompt turns the light running")
-    func promptRuns() async {
+    @Test
+    func `A submitted prompt turns the light running`() async {
         let registry = SessionRegistry()
         #expect(await registry.apply(event(.userPromptSubmit)) == .running)
     }
 
-    @Test("A session that starts without activity stays idle")
-    func freshSessionIsIdle() async {
+    @Test
+    func `A session that starts without activity stays idle`() async {
         let registry = SessionRegistry()
         #expect(await registry.apply(event(.sessionStart)) == .idle)
     }
 
-    @Test("A permission request outranks running work")
-    func approvalOutranksRunning() async {
+    @Test
+    func `A permission request outranks running work`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.userPromptSubmit))
         #expect(await registry.apply(event(.permissionRequest)) == .needsApproval)
     }
 
-    @Test("Questions are distinct from approvals")
-    func questionIsAnswer() async {
+    @Test
+    func `Questions are distinct from approvals`() async {
         let registry = SessionRegistry()
         #expect(await registry.apply(event(.permissionRequest, question: true)) == .needsAnswer)
     }
 
-    @Test("An approval outranks another session's question")
-    func approvalOutranksAnswer() async {
+    @Test
+    func `An approval outranks another session's question`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.permissionRequest, session: "question", question: true))
         #expect(await registry.apply(event(.permissionRequest, session: "approval")) == .needsApproval)
     }
 
-    @Test("Tool completion clears a pending approval without clearing other sessions")
-    func toolCompletionClearsApproval() async {
+    @Test
+    func `Tool completion clears a pending approval without clearing other sessions`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.permissionRequest, session: "approval"))
         _ = await registry.apply(event(.userPromptSubmit, session: "running"))
@@ -57,8 +56,8 @@ struct SessionRegistryTests {
         #expect(await registry.snapshot()["claude:running"]?.phase == .running)
     }
 
-    @Test("Tool start clears a pending Codex approval before execution completes")
-    func toolStartClearsApproval() async {
+    @Test
+    func `Tool start clears a pending Codex approval before execution completes`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.permissionRequest, source: .codex))
 
@@ -66,16 +65,16 @@ struct SessionRegistryTests {
         #expect(await registry.snapshot()["codex:s1"]?.phase == .running)
     }
 
-    @Test("A new prompt clears a pending question in its session")
-    func newPromptClearsQuestion() async {
+    @Test
+    func `A new prompt clears a pending question in its session`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.permissionRequest, question: true))
 
         #expect(await registry.apply(event(.userPromptSubmit)) == .running)
     }
 
-    @Test("Waiting attention expires after a day")
-    func waitingAttentionExpires() async {
+    @Test
+    func `Waiting attention expires after a day`() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(start)
         let registry = SessionRegistry(now: { clock.now })
@@ -86,8 +85,8 @@ struct SessionRegistryTests {
         #expect(await registry.bucket() == .idle)
     }
 
-    @Test("Concurrent updates publish their buckets in registry order")
-    func concurrentNotificationsStayOrdered() async {
+    @Test
+    func `Concurrent updates publish their buckets in registry order`() async {
         let registry = SessionRegistry()
         let recorder = BucketRecorder()
 
@@ -95,13 +94,13 @@ struct SessionRegistryTests {
             group.addTask {
                 _ = await registry.apply(
                     event(.permissionRequest, session: "waiting"),
-                    onStateChange: recorder.append
+                    onStateChange: recorder.append,
                 )
             }
             group.addTask {
                 _ = await registry.apply(
                     event(.userPromptSubmit, session: "running"),
-                    onStateChange: recorder.append
+                    onStateChange: recorder.append,
                 )
             }
         }
@@ -111,8 +110,8 @@ struct SessionRegistryTests {
         #expect(currentBucket == .needsApproval)
     }
 
-    @Test("Stop, failure and interrupt all return to idle")
-    func endingsAreIdle() async {
+    @Test
+    func `Stop, failure and interrupt all return to idle`() async {
         for kind in [HookEvent.Kind.stop, .stopFailure, .interrupt] {
             let registry = SessionRegistry()
             _ = await registry.apply(event(.userPromptSubmit))
@@ -120,16 +119,16 @@ struct SessionRegistryTests {
         }
     }
 
-    @Test("SessionEnd forgets the session")
-    func sessionEndForgets() async {
+    @Test
+    func `SessionEnd forgets the session`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.userPromptSubmit))
         #expect(await registry.apply(event(.sessionEnd)) == .idle)
         #expect(await registry.snapshot().isEmpty)
     }
 
-    @Test("Equal session ids from different agents never collide")
-    func agentsDoNotCollide() async {
+    @Test
+    func `Equal session ids from different agents never collide`() async {
         let registry = SessionRegistry()
         _ = await registry.apply(event(.userPromptSubmit, session: "same", source: .claude))
         _ = await registry.apply(event(.permissionRequest, session: "same", source: .codex))
@@ -139,8 +138,8 @@ struct SessionRegistryTests {
         #expect(await registry.bucket() == .running, "the Claude session is still running")
     }
 
-    @Test("Session summary reports each session and the winning phase")
-    func summaryReportsSessions() async {
+    @Test
+    func `Session summary reports each session and the winning phase`() async {
         let timestamp = Date(timeIntervalSince1970: 1_000_000)
         let registry = SessionRegistry(now: { timestamp })
         _ = await registry.apply(event(.userPromptSubmit, session: "work", source: .claude))
@@ -153,19 +152,19 @@ struct SessionRegistryTests {
                 source: .claude,
                 sessionID: "work",
                 phase: .running,
-                lastEventAt: timestamp
+                lastEventAt: timestamp,
             ),
             SessionRegistry.SessionStatus(
                 source: .codex,
                 sessionID: "question",
                 phase: .waitingForAnswer,
-                lastEventAt: timestamp
+                lastEventAt: timestamp,
             ),
         ])
     }
 
-    @Test("Claude and Codex sessions survive a daemon restart")
-    func sessionsRestoreAfterRestart() async {
+    @Test
+    func `Claude and Codex sessions survive a daemon restart`() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(start)
         let originalRegistry = SessionRegistry(now: { clock.now })
@@ -182,8 +181,8 @@ struct SessionRegistryTests {
         #expect(restored.sessions.map(\.lastEventAt) == [start, start])
     }
 
-    @Test("Sessions older than the retention window are discarded on restore")
-    func staleSessionsAreDiscardedOnRestore() async {
+    @Test
+    func `Sessions older than the retention window are discarded on restore`() async {
         let timestamp = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(timestamp.addingTimeInterval(25 * 60 * 60))
         let registry = SessionRegistry(restoring: [
@@ -191,50 +190,50 @@ struct SessionRegistryTests {
                 source: .claude,
                 sessionID: "stale",
                 phase: .running,
-                lastEventAt: timestamp
+                lastEventAt: timestamp,
             ),
         ], now: { clock.now })
 
         #expect(await registry.snapshot().isEmpty)
     }
 
-    @Test("Future-dated and empty sessions are discarded on restore")
-    func invalidSessionsAreDiscardedOnRestore() async {
+    @Test
+    func `Future-dated and empty sessions are discarded on restore`() async {
         let timestamp = Date(timeIntervalSince1970: 1_000_000)
         let registry = SessionRegistry(restoring: [
             SessionRegistry.SessionStatus(
                 source: .claude,
                 sessionID: "future",
                 phase: .running,
-                lastEventAt: timestamp.addingTimeInterval(60)
+                lastEventAt: timestamp.addingTimeInterval(60),
             ),
             SessionRegistry.SessionStatus(
                 source: .codex,
                 sessionID: "  \n",
                 phase: .idle,
-                lastEventAt: timestamp
+                lastEventAt: timestamp,
             ),
         ], now: { timestamp })
 
         #expect(await registry.snapshot().isEmpty)
     }
 
-    @Test("A persisted Codex approval request restores as idle")
-    func codexApprovalRequestRestoresIdle() async {
+    @Test
+    func `A persisted Codex approval request restores as idle`() async {
         let registry = SessionRegistry(restoring: [
             SessionRegistry.SessionStatus(
                 source: .codex,
                 sessionID: "approval",
                 phase: .waitingForApproval,
-                lastEventAt: .now
+                lastEventAt: .now,
             ),
         ])
 
         #expect(await registry.summary().bucket == .idle)
     }
 
-    @Test("A running session that never ends goes idle after its lifetime")
-    func runningSessionsExpire() async {
+    @Test
+    func `A running session that never ends goes idle after its lifetime`() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(start)
         let registry = SessionRegistry(now: { clock.now })
@@ -245,8 +244,8 @@ struct SessionRegistryTests {
         #expect(await registry.bucket() == .idle)
     }
 
-    @Test("Refresh publishes an expired running bucket")
-    func refreshPublishesExpiry() async {
+    @Test
+    func `Refresh publishes an expired running bucket`() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(start)
         let registry = SessionRegistry(now: { clock.now })
@@ -259,8 +258,8 @@ struct SessionRegistryTests {
         #expect(recorder.values.map(\.bucket) == [.idle])
     }
 
-    @Test("Refresh waits until the next session transition")
-    func nextRefreshDelayTracksSessionTransitions() async {
+    @Test
+    func `Refresh waits until the next session transition`() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(start)
         let registry = SessionRegistry(now: { clock.now })
@@ -274,8 +273,8 @@ struct SessionRegistryTests {
         #expect(await registry.nextRefreshDelay() == 21 * 60 * 60)
     }
 
-    @Test("A new event moves the scheduled session expiry")
-    func newEventMovesNextRefreshDelay() async {
+    @Test
+    func `A new event moves the scheduled session expiry`() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let clock = Clock(start)
         let registry = SessionRegistry(now: { clock.now })
@@ -287,8 +286,8 @@ struct SessionRegistryTests {
         #expect(await registry.nextRefreshDelay() == 2 * 60 * 60)
     }
 
-    @Test("A payload version the daemon does not know is dropped")
-    func unknownVersionsAreIgnored() async throws {
+    @Test
+    func `A payload version the daemon does not know is dropped`() async throws {
         let registry = SessionRegistry()
         let json = #"{"version":99,"source":"claude","kind":"UserPromptSubmit","sessionID":"s1","isQuestion":false}"#
         let event = try JSONDecoder().decode(HookEvent.self, from: Data(json.utf8))

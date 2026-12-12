@@ -15,12 +15,18 @@ enum MultiSelect {
         terminal: Terminal,
         trail: [String]?,
         context: () -> [String],
-        footerHint: String
+        footerHint: String,
     ) -> Set<Int>? {
         guard !items.isEmpty else { return [] }
 
         guard let original = RawMode.enter() else {
-            return typedFallback(items: items, preselected: preselected, terminal: terminal, trail: trail, context: context)
+            return typedFallback(
+                items: items,
+                preselected: preselected,
+                terminal: terminal,
+                trail: trail,
+                context: context,
+            )
         }
         defer {
             RawMode.restore(original)
@@ -32,7 +38,15 @@ enum MultiSelect {
 
         var checked = preselected
         var cursor = 0
-        render(items: items, checked: checked, cursor: cursor, terminal: terminal, trail: trail, context: context, footerHint: footerHint)
+        render(
+            items: items,
+            checked: checked,
+            cursor: cursor,
+            terminal: terminal,
+            trail: trail,
+            context: context,
+            footerHint: footerHint,
+        )
         while true {
             switch readKey() {
             case .up:
@@ -48,7 +62,15 @@ enum MultiSelect {
             case .other:
                 continue
             }
-            render(items: items, checked: checked, cursor: cursor, terminal: terminal, trail: trail, context: context, footerHint: footerHint)
+            render(
+                items: items,
+                checked: checked,
+                cursor: cursor,
+                terminal: terminal,
+                trail: trail,
+                context: context,
+                footerHint: footerHint,
+            )
         }
     }
 
@@ -70,7 +92,7 @@ enum MultiSelect {
         trail: [String]?,
         context: () -> [String],
         footerHint: String,
-        emit: (String) -> Void = { print($0, terminator: "") }
+        emit: (String) -> Void = { print($0, terminator: "") },
     ) {
         var body: [String] = []
         for (index, label) in items.enumerated() {
@@ -84,7 +106,7 @@ enum MultiSelect {
         }
         ScreenLayout.paint(
             ScreenLayout.lines(terminal: terminal, trail: trail, context: context(), body: body, bar: footerHint),
-            emit: emit
+            emit: emit,
         )
     }
 
@@ -99,15 +121,15 @@ enum MultiSelect {
         guard read(STDIN_FILENO, &byte, 1) == 1 else { return .cancel }
 
         switch byte {
-        case 0x20:  // Space
+        case 0x20: // Space
             return .toggle
         case 0x0A, 0x0D:
             return .enter
-        case 0x03, 0x71, 0x51:  // Ctrl-C, q, Q
+        case 0x03, 0x71, 0x51: // Ctrl-C, q, Q
             return .cancel
-        case 0x6B:  // k
+        case 0x6B: // k
             return .up
-        case 0x6A:  // j
+        case 0x6A: // j
             return .down
         case 0x1B:
             switch RawMode.classifyEscape() {
@@ -123,7 +145,13 @@ enum MultiSelect {
 
     // MARK: - Non-TTY fallback
 
-    private static func typedFallback(items: [String], preselected: Set<Int>, terminal: Terminal, trail: [String]?, context: () -> [String]) -> Set<Int>? {
+    private static func typedFallback(
+        items: [String],
+        preselected: Set<Int>,
+        terminal: Terminal,
+        trail: [String]?,
+        context: () -> [String],
+    ) -> Set<Int>? {
         if let trail {
             terminal.out(terminal.menuBreadcrumb(trail))
         }
@@ -139,7 +167,7 @@ enum MultiSelect {
         if line.isEmpty { return preselected }
         var result: Set<Int> = []
         for token in line.split(whereSeparator: { ", ，".contains($0) }) {
-            guard let n = Int(token), (1...items.count).contains(n) else { continue }
+            guard let n = Int(token), (1 ... items.count).contains(n) else { continue }
             result.insert(n - 1)
         }
         return result

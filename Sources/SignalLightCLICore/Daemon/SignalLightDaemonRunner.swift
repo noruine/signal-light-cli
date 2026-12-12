@@ -19,7 +19,7 @@ enum SignalLightDaemonRunner {
             throw CLIError(
                 "当前 HOME 是 \(paths.home.path)，不是真实主目录 \(realHome.path)；"
                     + "launchd 和 Agent hooks 都使用真实主目录，两边会对不上。请去掉 HOME 覆盖后再启动服务。",
-                exitCode: .config
+                exitCode: .config,
             )
         }
 
@@ -40,7 +40,7 @@ enum SignalLightDaemonRunner {
         if paths.ownedSockets.contains(where: SocketProbe.isActive) {
             throw CLIError(
                 "检测到 bridge socket 仍在使用中（另一个守护进程在跑）。先停掉它：signal-light service stop。",
-                exitCode: .unavailable
+                exitCode: .unavailable,
             )
         }
 
@@ -78,7 +78,7 @@ enum SignalLightDaemonRunner {
 
         let registry = SessionRegistry(
             restoring: previousState?.sessions ?? [],
-            fallbackLastEventAt: previousState?.updatedAt
+            fallbackLastEventAt: previousState?.updatedAt,
         )
         let onSessionStateChange: @Sendable (SessionRegistry.Summary) -> Void = { summary in
             controller.applyBucket(summary.bucket)
@@ -87,13 +87,18 @@ enum SignalLightDaemonRunner {
         let hookListener = HookListener(
             socketURL: paths.bridgeSocketURL,
             registry: registry,
-            onStateChange: onSessionStateChange
+            onStateChange: onSessionStateChange,
         )
         try await hookListener.start()
         log.log(.info, "hook socket listening")
 
         let shutdown = ShutdownCoordinator()
-        let signalSources = installSignalHandlers(log: log, hookListener: hookListener, controller: controller, shutdown: shutdown)
+        let signalSources = installSignalHandlers(
+            log: log,
+            hookListener: hookListener,
+            controller: controller,
+            shutdown: shutdown,
+        )
 
         await shutdown.waitForShutdown()
         withExtendedLifetime(signalSources) {}
@@ -111,7 +116,7 @@ enum SignalLightDaemonRunner {
         log: RestrainedLog,
         hookListener: HookListener,
         controller: LightController,
-        shutdown: ShutdownCoordinator
+        shutdown: ShutdownCoordinator,
     ) -> [DispatchSourceSignal] {
         var sources: [DispatchSourceSignal] = [SIGTERM, SIGINT].map { signalNumber in
             signal(signalNumber, SIG_IGN)
@@ -148,9 +153,9 @@ final class LightController: @unchecked Sendable {
     private let sendDesiredState: @Sendable (Int, SignalLightEffect?) -> Void
     private let lock = NSLock()
     private var settings: SignalLightSettings = .default
-    // Starts at `.idle` rather than `nil`: "no hook event has arrived yet"
-    // means "no active sessions", and leaving it `nil` would send an explicit
-    // OFF at startup instead of the idle effect.
+    /// Starts at `.idle` rather than `nil`: "no hook event has arrived yet"
+    /// means "no active sessions", and leaving it `nil` would send an explicit
+    /// OFF at startup instead of the idle effect.
     private var currentBucket: SignalLightBucket? = .idle
 
     init(bleDaemon: SignalLightBLEDaemon, settingsURL: URL, log: RestrainedLog) {
@@ -165,7 +170,7 @@ final class LightController: @unchecked Sendable {
     init(
         settingsURL: URL,
         log: RestrainedLog,
-        sendDesiredState: @escaping @Sendable (Int, SignalLightEffect?) -> Void
+        sendDesiredState: @escaping @Sendable (Int, SignalLightEffect?) -> Void,
     ) {
         self.settingsURL = settingsURL
         self.log = log
@@ -255,7 +260,7 @@ final class DaemonStateWriter: @unchecked Sendable {
 
     init(
         paths: SignalLightDaemonPaths,
-        saveState: (@Sendable (SignalLightDaemonState) -> Void)? = nil
+        saveState: (@Sendable (SignalLightDaemonState) -> Void)? = nil,
     ) {
         self.paths = paths
         self.saveState = saveState ?? { state in
@@ -286,7 +291,7 @@ final class DaemonStateWriter: @unchecked Sendable {
             currentBucket: currentBucket,
             sessions: sessions,
             updatedAt: Date(),
-            pid: pid
+            pid: pid,
         )
         saveState(snapshot)
     }

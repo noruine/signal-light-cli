@@ -1,12 +1,11 @@
 import Foundation
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("Source stamp")
 struct SourceStampTests {
-    @Test("A resolved dependency change invalidates the source stamp")
-    func resolvedDependenciesAreIncluded() throws {
+    @Test
+    func `A resolved dependency change invalidates the source stamp`() throws {
         let repository = FileManager.default.temporaryDirectory
             .appendingPathComponent("sl-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
         let sources = repository.appendingPathComponent("Sources", isDirectory: true)

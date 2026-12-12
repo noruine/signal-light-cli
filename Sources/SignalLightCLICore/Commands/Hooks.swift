@@ -20,13 +20,13 @@ enum HookAgent: String, CaseIterable, ExpressibleByArgument, Sendable {
 struct Hooks: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "接入 Agent：hooks 装好后，会话状态就能驱动信号灯。",
-        subcommands: [Install.self, Uninstall.self, Status.self]
+        subcommands: [Install.self, Uninstall.self, Status.self],
     )
 
     struct Install: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "install",
-            abstract: "接入 Agent；不带参数就进勾选界面。"
+            abstract: "接入 Agent；不带参数就进勾选界面。",
         )
 
         @OptionGroup var globals: GlobalOptions
@@ -42,10 +42,10 @@ struct Hooks: AsyncParsableCommand {
                 guard terminal.isInteractive else {
                     throw CLIError(
                         "无法在此选择（非终端环境）。请直接指定：signal-light hooks install claude 或 codex。",
-                        exitCode: .usage
+                        exitCode: .usage,
                     )
                 }
-                if !(await HooksAgentSetup.run(paths: paths, terminal: terminal)) {
+                if await !(HooksAgentSetup.run(paths: paths, terminal: terminal)) {
                     CancelNotice.say("已取消。", terminal: terminal)
                 }
                 return
@@ -59,7 +59,7 @@ struct Hooks: AsyncParsableCommand {
     struct Uninstall: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "uninstall",
-            abstract: "移除 Agent 的 hooks（只删本工具装的那些）。"
+            abstract: "移除 Agent 的 hooks（只删本工具装的那些）。",
         )
 
         @OptionGroup var globals: GlobalOptions
@@ -75,10 +75,10 @@ struct Hooks: AsyncParsableCommand {
                 guard terminal.isInteractive else {
                     throw CLIError(
                         "无法在此选择（非终端环境）。请直接指定：signal-light hooks uninstall claude 或 codex。",
-                        exitCode: .usage
+                        exitCode: .usage,
                     )
                 }
-                if !(await HooksAgentSetup.run(paths: paths, terminal: terminal)) {
+                if await !(HooksAgentSetup.run(paths: paths, terminal: terminal)) {
                     CancelNotice.say("已取消。", terminal: terminal)
                 }
                 return
@@ -92,7 +92,7 @@ struct Hooks: AsyncParsableCommand {
     struct Status: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "status",
-            abstract: "看看哪些 Agent 已接入；不带参数就都看。"
+            abstract: "看看哪些 Agent 已接入；不带参数就都看。",
         )
 
         @OptionGroup var globals: GlobalOptions
@@ -138,11 +138,11 @@ enum HooksAgentSupport {
     /// `swift build`, and the installed copy alike).
     static func locateHooksBinary() throws -> URL {
         guard let url = HooksBinaryLocator.locate(
-            executableDirectory: Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
+            executableDirectory: Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent(),
         ) else {
             throw CLIError(
                 "没有找到 agent-hooks。请运行 swift build --product agent-hooks，并把它和 signal-light 放在同一个 .build 目录。",
-                exitCode: .noInput
+                exitCode: .noInput,
             )
         }
         return url
@@ -168,10 +168,10 @@ enum HooksAgentSupport {
         case .claude:
             let manager = ClaudeHookInstallationManager(
                 claudeDirectory: ClaudeConfigDirectory.resolved(),
-                managedHooksBinaryURL: paths.hooksBinaryURL
+                managedHooksBinaryURL: paths.hooksBinaryURL,
             )
             let status = try translatingConfigErrors(
-                file: manager.claudeDirectory.appendingPathComponent("settings.json")
+                file: manager.claudeDirectory.appendingPathComponent("settings.json"),
             ) {
                 try manager.install(hooksBinaryURL: source)
             }
@@ -182,12 +182,12 @@ enum HooksAgentSupport {
                 eventNames: status.installedEventNames,
                 notes: status.hasClaudeIslandHooks
                     ? ["claude-island 的 hooks 也在，两边会一起触发。"]
-                    : []
+                    : [],
             )
         case .codex:
             let manager = CodexHookInstallationManager(managedHooksBinaryURL: paths.hooksBinaryURL)
             let status = try translatingConfigErrors(
-                file: manager.codexDirectory.appendingPathComponent("hooks.json")
+                file: manager.codexDirectory.appendingPathComponent("hooks.json"),
             ) {
                 try manager.install(hooksBinaryURL: source)
             }
@@ -203,7 +203,7 @@ enum HooksAgentSupport {
                 didRemove: false,
                 configDirectory: status.codexDirectory,
                 eventNames: status.installedEventNames,
-                notes: notes
+                notes: notes,
             )
         }
     }
@@ -221,7 +221,7 @@ enum HooksAgentSupport {
             } catch {
                 terminal.warn(
                     "同步 \(agent.displayName) hooks 失败：\(error.localizedDescription)。"
-                        + "可运行 signal-light hooks install \(agent.rawValue) 重试。"
+                        + "可运行 signal-light hooks install \(agent.rawValue) 重试。",
                 )
             }
         }
@@ -232,15 +232,15 @@ enum HooksAgentSupport {
         case .claude:
             let manager = ClaudeHookInstallationManager(
                 claudeDirectory: ClaudeConfigDirectory.resolved(),
-                managedHooksBinaryURL: paths.hooksBinaryURL
+                managedHooksBinaryURL: paths.hooksBinaryURL,
             )
             let before = try translatingConfigErrors(
-                file: manager.claudeDirectory.appendingPathComponent("settings.json")
+                file: manager.claudeDirectory.appendingPathComponent("settings.json"),
             ) {
                 try manager.status(hooksBinaryURL: paths.hooksBinaryURL)
             }
             let status = try translatingConfigErrors(
-                file: manager.claudeDirectory.appendingPathComponent("settings.json")
+                file: manager.claudeDirectory.appendingPathComponent("settings.json"),
             ) {
                 try manager.uninstall()
             }
@@ -249,17 +249,17 @@ enum HooksAgentSupport {
                 didRemove: before.managedHooksPresent,
                 configDirectory: status.claudeDirectory,
                 eventNames: [],
-                notes: status.hasClaudeIslandHooks ? ["claude-island 的 hooks 没动。"] : []
+                notes: status.hasClaudeIslandHooks ? ["claude-island 的 hooks 没动。"] : [],
             )
         case .codex:
             let manager = CodexHookInstallationManager(managedHooksBinaryURL: paths.hooksBinaryURL)
             let before = try translatingConfigErrors(
-                file: manager.codexDirectory.appendingPathComponent("hooks.json")
+                file: manager.codexDirectory.appendingPathComponent("hooks.json"),
             ) {
                 try manager.status(hooksBinaryURL: paths.hooksBinaryURL)
             }
             let status = try translatingConfigErrors(
-                file: manager.codexDirectory.appendingPathComponent("hooks.json")
+                file: manager.codexDirectory.appendingPathComponent("hooks.json"),
             ) {
                 try manager.uninstall()
             }
@@ -268,7 +268,7 @@ enum HooksAgentSupport {
                 didRemove: before.managedHooksPresent,
                 configDirectory: status.codexDirectory,
                 eventNames: [],
-                notes: []
+                notes: [],
             )
         }
     }
@@ -278,10 +278,10 @@ enum HooksAgentSupport {
         case .claude:
             let manager = ClaudeHookInstallationManager(
                 claudeDirectory: ClaudeConfigDirectory.resolved(),
-                managedHooksBinaryURL: paths.hooksBinaryURL
+                managedHooksBinaryURL: paths.hooksBinaryURL,
             )
             let status = try translatingConfigErrors(
-                file: manager.claudeDirectory.appendingPathComponent("settings.json")
+                file: manager.claudeDirectory.appendingPathComponent("settings.json"),
             ) {
                 try manager.status(hooksBinaryURL: paths.hooksBinaryURL)
             }
@@ -290,12 +290,12 @@ enum HooksAgentSupport {
                 didRemove: false,
                 configDirectory: status.claudeDirectory,
                 eventNames: status.installedEventNames,
-                notes: status.hasClaudeIslandHooks ? ["也有 claude-island 的 hooks。"] : []
+                notes: status.hasClaudeIslandHooks ? ["也有 claude-island 的 hooks。"] : [],
             )
         case .codex:
             let manager = CodexHookInstallationManager(managedHooksBinaryURL: paths.hooksBinaryURL)
             let status = try translatingConfigErrors(
-                file: manager.codexDirectory.appendingPathComponent("hooks.json")
+                file: manager.codexDirectory.appendingPathComponent("hooks.json"),
             ) {
                 try manager.status(hooksBinaryURL: paths.hooksBinaryURL)
             }
@@ -308,7 +308,7 @@ enum HooksAgentSupport {
                 didRemove: false,
                 configDirectory: status.codexDirectory,
                 eventNames: status.installedEventNames,
-                notes: notes
+                notes: notes,
             )
         }
     }
@@ -339,7 +339,7 @@ enum HooksAgentSetup {
             context: {
                 ["勾上想让信号灯跟随的 Agent，按 Enter 生效。"]
             },
-            footerHint: terminal.keyBar([.move, .spaceToggle, .enter("确认"), .escape("返回")])
+            footerHint: terminal.keyBar([.move, .spaceToggle, .enter("确认"), .escape("返回")]),
         ) else {
             // Backing out with Esc is not a result: the menu redraws the
             // previous page, and a one-shot command says "已取消。" itself.
@@ -392,13 +392,12 @@ enum HooksReportPrinter {
     static func printStatus(_ report: HooksAgentSupport.Report, agent: HookAgent, terminal: Terminal) {
         let expected = agent == .claude ? ClaudeHookInstaller.managedEventNames : CodexHookInstaller.managedEventNames
         let missing = expected.filter { !report.eventNames.contains($0) }
-        let state: String
-        if !report.managedHooksPresent {
-            state = terminal.dimmed("未接入")
+        let state: String = if !report.managedHooksPresent {
+            terminal.dimmed("未接入")
         } else if missing.isEmpty {
-            state = terminal.success("已接入")
+            terminal.success("已接入")
         } else {
-            state = "接入不完整"
+            "接入不完整"
         }
         // The colored dot already carries the state; without color it would
         // just duplicate the word next to it ("[off] 未接入").

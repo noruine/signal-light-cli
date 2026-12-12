@@ -1,39 +1,38 @@
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("BLE discovery failures")
 struct BLEDiscoveryTests {
-    @Test("Discovery errors trigger a reconnectable failure")
-    func discoveryErrorIsReported() {
+    @Test
+    func `Discovery errors trigger a reconnectable failure`() {
         #expect(
             BLEDiscoveryFailure.reason(
                 error: "connection lost",
                 foundRequiredResource: false,
-                resourceName: "signal light service"
-            ) == "connection lost"
+                resourceName: "signal light service",
+            ) == "connection lost",
         )
     }
 
-    @Test("Missing required resources are failures")
-    func missingResourceIsReported() {
+    @Test
+    func `Missing required resources are failures`() {
         #expect(
             BLEDiscoveryFailure.reason(
                 error: nil,
                 foundRequiredResource: false,
-                resourceName: "控制特征"
-            ) == "未找到控制特征"
+                resourceName: "控制特征",
+            ) == "未找到控制特征",
         )
     }
 
-    @Test("Successful discovery continues without a failure reason")
-    func foundResourceIsSuccessful() {
+    @Test
+    func `Successful discovery continues without a failure reason`() {
         #expect(
             BLEDiscoveryFailure.reason(
                 error: nil,
                 foundRequiredResource: true,
-                resourceName: "控制特征"
-            ) == nil
+                resourceName: "控制特征",
+            ) == nil,
         )
     }
 }

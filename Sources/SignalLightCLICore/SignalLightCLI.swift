@@ -3,10 +3,10 @@ import Darwin
 import Foundation
 import SignalLightKit
 
-// `Terminal.ColorMode` is `RawRepresentable` with `RawValue == String`, so
-// ArgumentParser's default `ExpressibleByArgument` extension for that shape
-// applies automatically once we declare conformance here — this is the only
-// place in the target that needs to know ArgumentParser exists.
+/// `Terminal.ColorMode` is `RawRepresentable` with `RawValue == String`, so
+/// ArgumentParser's default `ExpressibleByArgument` extension for that shape
+/// applies automatically once we declare conformance here — this is the only
+/// place in the target that needs to know ArgumentParser exists.
 extension Terminal.ColorMode: ExpressibleByArgument {}
 
 /// Output options shared by commands that render through `Terminal`.
@@ -57,9 +57,8 @@ struct SignalLightCLI: AsyncParsableCommand {
             Audit.self,
             Doctor.self,
             Run.self,
-        ]
+        ],
     )
-
 }
 
 /// The executable entry: a bare interactive invocation drops straight into
@@ -139,12 +138,12 @@ public enum SignalLightCLIEntry {
         message = message.replacingOccurrences(
             of: #"See '([^']+)' for detailed help\."#,
             with: "运行「$1」查看详细帮助。",
-            options: .regularExpression
+            options: .regularExpression,
         )
         message = message.replacingOccurrences(
             of: #";\s*default:\s*([^)]+)\)"#,
             with: "；默认值：$1）",
-            options: .regularExpression
+            options: .regularExpression,
         )
         message = message.replacingOccurrences(of: "(values: ", with: "（可选值：")
             .replacingOccurrences(of: "claude、codex)", with: "claude、codex）")
@@ -152,7 +151,7 @@ public enum SignalLightCLIEntry {
         message = message.replacingOccurrences(
             of: #"\(default: ([^)]+)\)"#,
             with: "（默认值：$1）",
-            options: .regularExpression
+            options: .regularExpression,
         )
         message = message
             .replacingOccurrences(of: "auto, always, never", with: "auto、always、never")

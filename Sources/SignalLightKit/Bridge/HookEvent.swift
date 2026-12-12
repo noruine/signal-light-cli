@@ -36,7 +36,7 @@ public struct HookEvent: Codable, Sendable, Equatable {
     public let isQuestion: Bool
 
     public init(source: Source, kind: Kind, sessionID: String, isQuestion: Bool = false) {
-        self.version = Self.currentVersion
+        version = Self.currentVersion
         self.source = source
         self.kind = kind
         self.sessionID = sessionID

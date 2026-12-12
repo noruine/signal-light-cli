@@ -16,7 +16,7 @@ public enum UnixSocket {
             SOL_SOCKET,
             SO_NOSIGPIPE,
             &enabled,
-            socklen_t(MemoryLayout.size(ofValue: enabled))
+            socklen_t(MemoryLayout.size(ofValue: enabled)),
         ) == 0
     }
 
@@ -48,7 +48,7 @@ public enum UnixSocket {
     /// pointer is only valid inside the closure — that is the point.
     public static func withSockaddr<T>(
         _ address: inout sockaddr_un,
-        _ body: (UnsafePointer<sockaddr>, socklen_t) -> T
+        _ body: (UnsafePointer<sockaddr>, socklen_t) -> T,
     ) -> T {
         withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in

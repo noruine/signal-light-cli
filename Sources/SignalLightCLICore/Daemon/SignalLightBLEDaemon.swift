@@ -168,8 +168,8 @@ final class SignalLightBLEDaemon: NSObject, @unchecked Sendable {
 
         let workItem = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.reconnectWorkItem = nil
-            self.attemptConnect()
+            reconnectWorkItem = nil
+            attemptConnect()
         }
         reconnectWorkItem = workItem
         queue.asyncAfter(deadline: .now() + delay, execute: workItem)
@@ -188,7 +188,8 @@ final class SignalLightBLEDaemon: NSObject, @unchecked Sendable {
     private func writeCommandIfConnected(_ command: String) {
         guard let peripheral = connectedPeripheral,
               let characteristic = commandCharacteristic,
-              peripheral.state == .connected else {
+              peripheral.state == .connected
+        else {
             return
         }
         peripheral.writeValue(Data(command.utf8), for: characteristic, type: .withResponse)
@@ -206,7 +207,7 @@ final class SignalLightBLEDaemon: NSObject, @unchecked Sendable {
         graceAfterFirstFind: TimeInterval = 2,
         log: RestrainedLog,
         onPhase: @escaping (ScanPhase) -> Void = { _ in },
-        completion: @escaping (ScanOutcome) -> Void
+        completion: @escaping (ScanOutcome) -> Void,
     ) -> SignalLightScanControl {
         // `CBCentralManager.delegate` is `weak`, so the scanner would die as
         // soon as this function returns — and with it every delegate
@@ -219,7 +220,7 @@ final class SignalLightBLEDaemon: NSObject, @unchecked Sendable {
             maxBluetoothWait: maxBluetoothWait,
             graceAfterFirstFind: graceAfterFirstFind,
             log: log,
-            onPhase: onPhase
+            onPhase: onPhase,
         ) { outcome in
             completion(outcome)
             handle.release()
@@ -255,7 +256,7 @@ extension SignalLightBLEDaemon: CBCentralManagerDelegate {
         _ central: CBCentralManager,
         didDiscover peripheral: CBPeripheral,
         advertisementData: [String: Any],
-        rssi RSSI: NSNumber
+        rssi RSSI: NSNumber,
     ) {
         guard peripheral.identifier == pairedDeviceID else { return }
         connect(to: peripheral)
@@ -269,7 +270,11 @@ extension SignalLightBLEDaemon: CBCentralManagerDelegate {
         failConnection(reason: error?.localizedDescription ?? "未知错误")
     }
 
-    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: (any Error)?) {
+    func centralManager(
+        _ central: CBCentralManager,
+        didDisconnectPeripheral peripheral: CBPeripheral,
+        error: (any Error)?,
+    ) {
         failConnection(reason: error?.localizedDescription ?? "连接已断开")
     }
 
@@ -293,7 +298,7 @@ extension SignalLightBLEDaemon: CBPeripheralDelegate {
         if let reason = BLEDiscoveryFailure.reason(
             error: error?.localizedDescription,
             foundRequiredResource: service != nil,
-            resourceName: "信号灯服务"
+            resourceName: "信号灯服务",
         ) {
             failDiscovery(peripheral, reason: reason)
             return
@@ -303,11 +308,12 @@ extension SignalLightBLEDaemon: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: (any Error)?) {
-        let characteristic = service.characteristics?.first(where: { $0.uuid == SignalLightBLESession.commandCharacteristicUUID })
+        let characteristic = service.characteristics?
+            .first(where: { $0.uuid == SignalLightBLESession.commandCharacteristicUUID })
         if let reason = BLEDiscoveryFailure.reason(
             error: error?.localizedDescription,
             foundRequiredResource: characteristic != nil,
-            resourceName: "控制特征"
+            resourceName: "控制特征",
         ) {
             failDiscovery(peripheral, reason: reason)
             return
@@ -385,7 +391,7 @@ private final class SignalLightBLEScanner: NSObject, @unchecked Sendable, CBCent
         graceAfterFirstFind: TimeInterval,
         log: RestrainedLog,
         onPhase: @escaping (SignalLightBLEDaemon.ScanPhase) -> Void,
-        completion: @escaping (SignalLightBLEDaemon.ScanOutcome) -> Void
+        completion: @escaping (SignalLightBLEDaemon.ScanOutcome) -> Void,
     ) {
         self.timeout = timeout
         self.maxBluetoothWait = maxBluetoothWait
@@ -436,7 +442,7 @@ private final class SignalLightBLEScanner: NSObject, @unchecked Sendable, CBCent
             log.log(.warn, "这台设备不支持蓝牙。")
             finish(.unsupported)
         case .unknown, .resetting:
-            break  // transient — CoreBluetooth will call again shortly
+            break // transient — CoreBluetooth will call again shortly
         @unknown default:
             break
         }
@@ -455,7 +461,7 @@ private final class SignalLightBLEScanner: NSObject, @unchecked Sendable, CBCent
     }
 
     private func beginScanning(_ central: CBCentralManager) {
-        guard !didStartScan else { return }  // ignore repeat poweredOn notifications
+        guard !didStartScan else { return } // ignore repeat poweredOn notifications
         didStartScan = true
         bluetoothGiveUpWorkItem?.cancel()
         bluetoothGiveUpWorkItem = nil
@@ -465,7 +471,7 @@ private final class SignalLightBLEScanner: NSObject, @unchecked Sendable, CBCent
 
         let workItem = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.finish(.found(Array(self.discovered.values)))
+            finish(.found(Array(discovered.values)))
         }
         scanTimeoutWorkItem = workItem
         queue.asyncAfter(deadline: .now() + timeout, execute: workItem)
@@ -475,11 +481,11 @@ private final class SignalLightBLEScanner: NSObject, @unchecked Sendable, CBCent
         _ central: CBCentralManager,
         didDiscover peripheral: CBPeripheral,
         advertisementData: [String: Any],
-        rssi RSSI: NSNumber
+        rssi RSSI: NSNumber,
     ) {
         discovered[peripheral.identifier] = SignalLightBLEDaemon.DiscoveredDevice(
             name: peripheral.name ?? "Signal Light",
-            id: peripheral.identifier
+            id: peripheral.identifier,
         )
 
         // First device in hand: no reason to make the user wait out the full
@@ -492,7 +498,7 @@ private final class SignalLightBLEScanner: NSObject, @unchecked Sendable, CBCent
         onPhase(.finalizing)
         let workItem = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.finish(.found(Array(self.discovered.values)))
+            finish(.found(Array(discovered.values)))
         }
         scanTimeoutWorkItem = workItem
         queue.asyncAfter(deadline: .now() + graceAfterFirstFind, execute: workItem)

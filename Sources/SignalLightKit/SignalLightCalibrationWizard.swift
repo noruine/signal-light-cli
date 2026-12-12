@@ -28,9 +28,9 @@ public struct SignalLightCalibrationWizard: Sendable, Equatable {
     public init(candidatePins: [Int]) {
         precondition(!candidatePins.isEmpty, "Calibration wizard needs at least one candidate pin")
         self.candidatePins = candidatePins
-        self.currentIndex = 0
-        self.mapping = [:]
-        self.isFinished = false
+        currentIndex = 0
+        mapping = [:]
+        isFinished = false
     }
 
     /// The pin the wizard is currently asking the user about, or `nil` once finished.

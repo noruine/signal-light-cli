@@ -110,7 +110,7 @@ struct Logs: AsyncParsableCommand {
         }
         return FileSignature(
             size: attributes[.size] as? UInt64 ?? 0,
-            modified: attributes[.modificationDate] as? Date
+            modified: attributes[.modificationDate] as? Date,
         )
     }
 }

@@ -115,7 +115,11 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
     /// is awaiting them (the firmware can push `CONFIG:`/OTA status between
     /// our `await`s). Buffered so `awaitNotification` never misses one.
     private var notificationBuffer: [String] = []
-    private var pendingNotification: (prefix: String?, continuation: CheckedContinuation<String, Error>, timeout: DispatchWorkItem)?
+    private var pendingNotification: (
+        prefix: String?,
+        continuation: CheckedContinuation<String, Error>,
+        timeout: DispatchWorkItem,
+    )?
 
     /// At most one outstanding write per characteristic, since every caller
     /// awaits its write's ack before issuing the next.
@@ -125,7 +129,7 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
     private var readiness = BLESessionReadiness()
 
     init(pairedDeviceID: UUID) {
-        self.targetID = pairedDeviceID
+        targetID = pairedDeviceID
     }
 
     var hasOTACharacteristics: Bool {
@@ -150,7 +154,7 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
     /// of its own. `onRetry` fires before each settle so callers can say so.
     func connect(timeout: TimeInterval = 15, onRetry: (() -> Void)? = nil) async throws {
         var lastError: Error = SignalLightSessionError.connectFailed("未知错误")
-        for attempt in 1...3 {
+        for attempt in 1 ... 3 {
             do {
                 try await connectOnce(timeout: timeout)
                 return
@@ -233,9 +237,9 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
                     pendingInfoRead = continuation
                     peripheral.readValue(for: infoChar)
                     pendingInfoReadTimeout = scheduleTimeout(after: timeout) { [weak self] in
-                        guard let self, let pending = self.pendingInfoRead else { return }
-                        self.pendingInfoRead = nil
-                        self.pendingInfoReadTimeout = nil
+                        guard let self, let pending = pendingInfoRead else { return }
+                        pendingInfoRead = nil
+                        pendingInfoReadTimeout = nil
                         pending.resume(throwing: SignalLightSessionError.timedOut("读取设备信息"))
                     }
                 }
@@ -243,10 +247,10 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
         } onCancel: {
             cancellation.cancel()
             self.queue.async { [weak self] in
-                guard let self, let pending = self.pendingInfoRead else { return }
-                self.pendingInfoRead = nil
-                self.pendingInfoReadTimeout?.cancel()
-                self.pendingInfoReadTimeout = nil
+                guard let self, let pending = pendingInfoRead else { return }
+                pendingInfoRead = nil
+                pendingInfoReadTimeout?.cancel()
+                pendingInfoReadTimeout = nil
                 pending.resume(throwing: CancellationError())
             }
         }
@@ -271,8 +275,8 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
                         return
                     }
                     let work = scheduleTimeout(after: timeout) { [weak self] in
-                        guard let self, let pending = self.pendingNotification else { return }
-                        self.pendingNotification = nil
+                        guard let self, let pending = pendingNotification else { return }
+                        pendingNotification = nil
                         pending.continuation.resume(throwing: SignalLightSessionError.timedOut("设备响应"))
                     }
                     pendingNotification = (prefix, continuation, work)
@@ -281,8 +285,8 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
         } onCancel: {
             cancellation.cancel()
             self.queue.async { [weak self] in
-                guard let self, let pending = self.pendingNotification else { return }
-                self.pendingNotification = nil
+                guard let self, let pending = pendingNotification else { return }
+                pendingNotification = nil
                 pending.timeout.cancel()
                 pending.continuation.resume(throwing: CancellationError())
             }
@@ -327,7 +331,7 @@ final class SignalLightBLESession: NSObject, @unchecked Sendable {
         } onCancel: {
             cancellation.cancel()
             self.queue.async { [weak self] in
-                guard let self, let pending = self.pendingWrites.removeValue(forKey: uuid) else { return }
+                guard let self, let pending = pendingWrites.removeValue(forKey: uuid) else { return }
                 pending.timeout.cancel()
                 pending.continuation.resume(throwing: CancellationError())
             }
@@ -400,7 +404,7 @@ extension SignalLightBLESession: CBCentralManagerDelegate {
         _ central: CBCentralManager,
         didDiscover peripheral: CBPeripheral,
         advertisementData: [String: Any],
-        rssi RSSI: NSNumber
+        rssi RSSI: NSNumber,
     ) {
         guard peripheral.identifier == targetID else { return }
         central.stopScan()
@@ -421,7 +425,11 @@ extension SignalLightBLESession: CBCentralManagerDelegate {
         failConnect(SignalLightSessionError.connectFailed(error?.localizedDescription ?? "未知错误"))
     }
 
-    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: (any Error)?) {
+    func centralManager(
+        _ central: CBCentralManager,
+        didDisconnectPeripheral peripheral: CBPeripheral,
+        error: (any Error)?,
+    ) {
         // Surface an unexpected drop to whatever is currently awaiting, so a
         // mid-operation disconnect fails fast instead of hanging on a timeout.
         let dropped = SignalLightSessionError.connectFailed("连接已断开")
@@ -463,7 +471,7 @@ extension SignalLightBLESession: CBPeripheralDelegate {
                 Self.otaDataCharacteristicUUID,
                 Self.infoCharacteristicUUID,
             ],
-            for: service
+            for: service,
         )
     }
 
@@ -498,7 +506,7 @@ extension SignalLightBLESession: CBPeripheralDelegate {
     func peripheral(
         _ peripheral: CBPeripheral,
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
-        error: (any Error)?
+        error: (any Error)?,
     ) {
         guard characteristic.uuid == Self.otaControlCharacteristicUUID else { return }
         if let error {
@@ -514,7 +522,11 @@ extension SignalLightBLESession: CBPeripheralDelegate {
         succeedConnect()
     }
 
-    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: (any Error)?) {
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didWriteValueFor characteristic: CBCharacteristic,
+        error: (any Error)?,
+    ) {
         guard let pending = pendingWrites.removeValue(forKey: characteristic.uuid) else { return }
         pending.timeout.cancel()
         if let error {
@@ -524,7 +536,11 @@ extension SignalLightBLESession: CBPeripheralDelegate {
         }
     }
 
-    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: (any Error)?) {
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didUpdateValueFor characteristic: CBCharacteristic,
+        error: (any Error)?,
+    ) {
         guard error == nil, let value = characteristic.value, let text = String(data: value, encoding: .utf8) else {
             return
         }

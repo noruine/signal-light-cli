@@ -25,7 +25,7 @@ public enum ClaudeConfigDirectory {
 
     /// Resolves the effective Claude config directory.
     public static func resolved(
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
     ) -> URL {
         if let custom = customDirectory {
             return custom

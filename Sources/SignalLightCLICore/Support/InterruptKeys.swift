@@ -29,11 +29,11 @@ func waitForInterruptKey() async throws -> InterruptKey {
             continue
         }
         switch byte {
-        case 0x03:  // Ctrl-C
+        case 0x03: // Ctrl-C
             return .ctrlC
-        case 0x04, 0x71, 0x51:  // Ctrl-D, q, Q
+        case 0x04, 0x71, 0x51: // Ctrl-D, q, Q
             return .other
-        case 0x1B:  // Esc, or the lead byte of an arrow key
+        case 0x1B: // Esc, or the lead byte of an arrow key
             if case .lone = RawMode.classifyEscape() { return .escape }
         default:
             continue

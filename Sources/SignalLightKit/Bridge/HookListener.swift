@@ -23,7 +23,7 @@ public actor HookListener {
     public init(
         socketURL: URL,
         registry: SessionRegistry,
-        onStateChange: @escaping @Sendable (SessionRegistry.Summary) -> Void
+        onStateChange: @escaping @Sendable (SessionRegistry.Summary) -> Void,
     ) {
         self.socketURL = socketURL
         self.registry = registry
@@ -37,7 +37,7 @@ public actor HookListener {
 
         try FileManager.default.createDirectory(
             at: socketURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try removeStaleSocket()
 
@@ -47,12 +47,7 @@ public actor HookListener {
 
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw UnixSocket.currentError() }
-        guard UnixSocket.withSockaddr(&address, { bind(fd, $0, $1) }) == 0 else {
-            let error = UnixSocket.currentError()
-            close(fd)
-            throw error
-        }
-        guard listen(fd, 16) == 0 else {
+        guard UnixSocket.withSockaddr(&address, { bind(fd, $0, $1) }) == 0, listen(fd, 16) == 0 else {
             let error = UnixSocket.currentError()
             close(fd)
             throw error
@@ -88,7 +83,7 @@ public actor HookListener {
         source.setEventHandler {
             while true {
                 let client = accept(fd, nil, nil)
-                guard client >= 0 else { break }  // EAGAIN once the queue drains
+                guard client >= 0 else { break } // EAGAIN once the queue drains
                 connectionQueue.async {
                     let completion = DispatchSemaphore(value: 0)
                     Task {
@@ -128,7 +123,8 @@ public actor HookListener {
 
         guard listenFD >= 0,
               let delay = await registry.nextRefreshDelay(),
-              generation == refreshGeneration else {
+              generation == refreshGeneration
+        else {
             return
         }
 
@@ -139,10 +135,10 @@ public actor HookListener {
                 return
             }
             guard !Task.isCancelled, let self else { return }
-            await self.refreshExpiredSessions(
+            await refreshExpiredSessions(
                 generation: generation,
                 registry: registry,
-                onStateChange: onStateChange
+                onStateChange: onStateChange,
             )
         }
     }
@@ -150,7 +146,7 @@ public actor HookListener {
     private func refreshExpiredSessions(
         generation: Int,
         registry: SessionRegistry,
-        onStateChange: @escaping @Sendable (SessionRegistry.Summary) -> Void
+        onStateChange: @escaping @Sendable (SessionRegistry.Summary) -> Void,
     ) async {
         guard generation == refreshGeneration, listenFD >= 0 else { return }
         refreshTask = nil
@@ -180,7 +176,8 @@ public actor HookListener {
         var current = stat()
         guard lstat(socketURL.path, &current) == 0,
               current.st_dev == socketIdentity.device,
-              current.st_ino == socketIdentity.inode else {
+              current.st_ino == socketIdentity.inode
+        else {
             return
         }
         _ = unlink(socketURL.path)
@@ -189,13 +186,13 @@ public actor HookListener {
     private static func handle(
         _ fd: Int32,
         registry: SessionRegistry,
-        onStateChange: @escaping @Sendable (SessionRegistry.Summary) -> Void
+        onStateChange: @escaping @Sendable (SessionRegistry.Summary) -> Void,
     ) async {
         defer { close(fd) }
-        guard UnixSocket.suppressSIGPIPE(on: fd) else { return }
-
-        guard let payload = readMessage(fd),
-              let event = try? JSONDecoder().decode(HookEvent.self, from: payload) else {
+        guard UnixSocket.suppressSIGPIPE(on: fd),
+              let payload = readMessage(fd),
+              let event = try? JSONDecoder().decode(HookEvent.self, from: payload)
+        else {
             return
         }
 
@@ -216,7 +213,7 @@ public actor HookListener {
 
             let count = read(fd, &buffer, buffer.count)
             guard count > 0 else { return data.isEmpty ? nil : data }
-            data.append(contentsOf: buffer[0..<count])
+            data.append(contentsOf: buffer[0 ..< count])
 
             if data.contains(0x0A) || data.count > 64 * 1024 {
                 return data

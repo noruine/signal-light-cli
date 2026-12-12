@@ -11,8 +11,7 @@ import SignalLightKit
 enum SignalLightHooksMain {
     static func main() {
         let input = FileHandle.standardInput.readDataToEndOfFile()
-        guard !input.isEmpty else { return }
-        guard let event = event(from: input) else { return }
+        guard !input.isEmpty, let event = event(from: input) else { return }
         HookSocketClient.send(event, to: SignalLightDaemonPaths.current().bridgeSocketURL)
     }
 

@@ -4,7 +4,7 @@ import SignalLightKit
 
 struct Uninstall: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "停止服务并清理 signal-light 的程序、数据和 Agent hooks。"
+        abstract: "停止服务并清理 signal-light 的程序、数据和 Agent hooks。",
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -45,12 +45,12 @@ struct Uninstall: AsyncParsableCommand {
         // first while its certificate file still exists on disk.
         let identityRemoval = SigningIdentity.removeIdentity(
             storeDirectory: paths.signingDir,
-            keychain: SigningIdentity.loginKeychain(home: paths.home)
+            keychain: SigningIdentity.loginKeychain(home: paths.home),
         )
         let identityParts = [
             identityRemoval.identityRemoved ? "证书与私钥" : nil,
             identityRemoval.trustRemoved ? "信任设置" : nil,
-        ].compactMap { $0 }
+        ].compactMap(\.self)
         if !identityParts.isEmpty {
             terminal.progress("    • 移除固定签名身份（登录钥匙串里的\(identityParts.joined(separator: "、"))）")
         }
@@ -73,11 +73,15 @@ struct Uninstall: AsyncParsableCommand {
         ]
         if removedDirs.contains(paths.cliRootDir.path)
             || removedDirs.contains(paths.binDir.path)
-            || cliFiles.contains(where: { removedPaths.contains($0.path) }) {
+            || cliFiles.contains(where: { removedPaths.contains($0.path) })
+        {
             terminal.progress("    • 移除 \(PathText.abbreviated(paths.cliRootDir))（程序、配置、日志、签名文件、hooks 二进制副本）")
         }
         if removedPaths.contains(paths.pathSymlinkURL.path) {
-            terminal.progress("    • 移除 \(PathText.abbreviated(paths.pathSymlinkURL))（PATH 快捷命令；\(PathText.abbreviated(paths.pathSymlinkDir)) 本身不动）")
+            terminal
+                .progress(
+                    "    • 移除 \(PathText.abbreviated(paths.pathSymlinkURL))（PATH 快捷命令；\(PathText.abbreviated(paths.pathSymlinkDir)) 本身不动）",
+                )
         }
         if removedPaths.contains(paths.launchAgentPlistURL.path) {
             terminal.progress("    • 移除 LaunchAgent 配置")
@@ -127,7 +131,7 @@ struct Uninstall: AsyncParsableCommand {
     /// claiming a removal.
     private func removeHooksFromAgents(
         terminal: Terminal,
-        paths: SignalLightDaemonPaths
+        paths: SignalLightDaemonPaths,
     ) -> (didRemove: Bool, didFail: Bool) {
         var didRemove = false
         var didFail = false
@@ -135,9 +139,11 @@ struct Uninstall: AsyncParsableCommand {
             do {
                 let report = try HooksAgentSupport.uninstall(agent, paths: paths)
                 didRemove = report.didRemove || didRemove
-                terminal.progress(report.didRemove
-                    ? "    • \(agent.displayName)：已移除 hooks 配置"
-                    : "    • \(agent.displayName)：没有要移除的 hooks")
+                terminal.progress(
+                    report.didRemove
+                        ? "    • \(agent.displayName)：已移除 hooks 配置"
+                        : "    • \(agent.displayName)：没有要移除的 hooks",
+                )
             } catch {
                 didFail = true
                 terminal.warn("移除 \(agent.displayName) 的 hooks 配置失败：\(error)")
@@ -154,7 +160,7 @@ struct Uninstall: AsyncParsableCommand {
         guard terminal.isInteractive else {
             throw CLIError(
                 "会停止服务并删除全部文件；非交互环境必须加 --yes。",
-                exitCode: .usage
+                exitCode: .usage,
             )
         }
 

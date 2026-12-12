@@ -22,9 +22,9 @@ public enum Confirm {
         }
         defer {
             RawMode.restore(original)
-            writeStderr("\u{1B}[?25h")  // show cursor
+            writeStderr("\u{1B}[?25h") // show cursor
         }
-        writeStderr("\u{1B}[?25l")  // hide cursor during navigation
+        writeStderr("\u{1B}[?25l") // hide cursor during navigation
 
         var yes = defaultAnswer
         var drawn: Bool?
@@ -34,8 +34,8 @@ public enum Confirm {
             // held key never scrubs the screen.
             if drawn != yes {
                 if frameHeight > 0 {
-                    writeStderr("\u{1B}[\(frameHeight - 1)A")  // back to the question line
-                    writeStderr("\u{1B}[J")                    // wipe the old frame
+                    writeStderr("\u{1B}[\(frameHeight - 1)A") // back to the question line
+                    writeStderr("\u{1B}[J") // wipe the old frame
                 }
                 let lines = frame(terminal, question: question, yes: yes)
                 frameHeight = lines.count
@@ -75,7 +75,7 @@ public enum Confirm {
             trail: nil,
             context: [],
             body: ["\(question)  \(yesLabel)  \(noLabel)"],
-            bar: terminal.keyBar([.move, .enter("确认"), .escape("取消")])
+            bar: terminal.keyBar([.move, .enter("确认"), .escape("取消")]),
         )
     }
 
@@ -98,15 +98,15 @@ public enum Confirm {
         switch byte {
         case 0x0A, 0x0D:
             return .confirm
-        case 0x03, 0x04, 0x71, 0x51:  // Ctrl-C, Ctrl-D, q, Q
+        case 0x03, 0x04, 0x71, 0x51: // Ctrl-C, Ctrl-D, q, Q
             return .cancel
-        case 0x20:  // Space toggles, matching the checkbox picker's muscle memory
+        case 0x20: // Space toggles, matching the checkbox picker's muscle memory
             return .toggle
-        case 0x6B, 0x68:  // k and h (vim up/left) land on 是
+        case 0x6B, 0x68: // k and h (vim up/left) land on 是
             return .select(true)
-        case 0x6A, 0x6C:  // j and l (vim down/right) land on 否
+        case 0x6A, 0x6C: // j and l (vim down/right) land on 否
             return .select(false)
-        case 0x1B:  // Esc, or an arrow-key sequence
+        case 0x1B: // Esc, or an arrow-key sequence
             switch RawMode.classifyEscape() {
             case .lone: return .cancel
             case .up, .left: return .select(true)
@@ -122,7 +122,8 @@ public enum Confirm {
         let suffix = terminal.dimmed(defaultAnswer ? "[Y/n]" : "[y/N]")
         FileHandle.standardError.write(Data("\(question) \(suffix) ".utf8))
         guard let line = readLine(strippingNewline: true)?.trimmingCharacters(in: .whitespaces).lowercased(),
-              !line.isEmpty else {
+              !line.isEmpty
+        else {
             return defaultAnswer
         }
         return line == "y" || line == "yes"

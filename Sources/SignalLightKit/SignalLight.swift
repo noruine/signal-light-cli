@@ -92,10 +92,9 @@ public enum SignalLightCommandEncoder {
 
     public static func decode(_ command: String) -> SignalLightEffect? {
         let parts = command.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 4, parts[0] == "EFFECT" else {
-            return nil
-        }
-        guard let type = SignalLightEffectType(rawValue: parts[1].lowercased()) else {
+        guard parts.count == 4, parts[0] == "EFFECT",
+              let type = SignalLightEffectType(rawValue: parts[1].lowercased())
+        else {
             return nil
         }
 
@@ -106,10 +105,7 @@ public enum SignalLightCommandEncoder {
             }
             colors.append(color)
         }
-        guard !colors.isEmpty else {
-            return nil
-        }
-        guard let intervalMs = Int(parts[3]) else {
+        guard !colors.isEmpty, let intervalMs = Int(parts[3]) else {
             return nil
         }
 

@@ -13,7 +13,7 @@
 enum CLIRuntimeContext {
     nonisolated(unsafe) static var isMenuSession = false
 
-    nonisolated(unsafe) private static var shouldExitMenuAfterAction = false
+    private nonisolated(unsafe) static var shouldExitMenuAfterAction = false
 
     static func requestMenuExitAfterAction() {
         guard isMenuSession else { return }
@@ -47,7 +47,7 @@ enum CLIRuntimeContext {
     /// consumed once per action by the menu loop. Written and read on the
     /// same thread (the menu's command chain is one task), like
     /// `isMenuSession`.
-    nonisolated(unsafe) private static var ending: CommandEnding = .completed
+    private nonisolated(unsafe) static var ending: CommandEnding = .completed
 
     static func markCommandCancelled(_ ending: CommandEnding = .announcedCancel) {
         self.ending = ending

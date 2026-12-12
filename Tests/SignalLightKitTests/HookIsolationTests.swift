@@ -1,7 +1,6 @@
 import Foundation
-import Testing
-
 @testable import SignalLightKit
+import Testing
 
 /// Installing or removing this tool's hooks must never rewrite entries that
 /// another product wrote: an entry is recognized only by this tool's own
@@ -50,14 +49,14 @@ struct HookIsolationTests {
         }
     }
 
-    @Test("Claude install adds ours and leaves the foreign hook alone")
-    func claudeInstallKeepsForeign() throws {
+    @Test
+    func `Claude install adds ours and leaves the foreign hook alone`() throws {
         let mutation = try ClaudeHookInstaller.installSettingsJSON(
-            existingData: try foreignSettingsJSON(),
-            hookCommand: managedCommand
+            existingData: foreignSettingsJSON(),
+            hookCommand: managedCommand,
         )
-        let commands = try hookCommands(in: try #require(mutation.contents))
-        let text = String(decoding: try #require(mutation.contents), as: UTF8.self)
+        let commands = try hookCommands(in: #require(mutation.contents))
+        let text = try String(decoding: #require(mutation.contents), as: UTF8.self)
 
         #expect(mutation.changed)
         #expect(commands.contains(foreignCommand))
@@ -65,8 +64,8 @@ struct HookIsolationTests {
         #expect(text.contains(foreignStatusMessage))
     }
 
-    @Test("Claude reinstall replaces only its previous command")
-    func claudeReinstallReplacesPreviousCommand() throws {
+    @Test
+    func `Claude reinstall replaces only its previous command`() throws {
         let previousCommand = "'/Users/tester/old/agent-hooks' --source claude"
         let existing = try JSONSerialization.data(withJSONObject: [
             "hooks": [
@@ -80,38 +79,38 @@ struct HookIsolationTests {
         let installed = try ClaudeHookInstaller.installSettingsJSON(
             existingData: existing,
             hookCommand: managedCommand,
-            previousHookCommand: previousCommand
+            previousHookCommand: previousCommand,
         )
-        let commands = try hookCommands(in: try #require(installed.contents))
+        let commands = try hookCommands(in: #require(installed.contents))
 
         #expect(!commands.contains(previousCommand))
         #expect(commands.contains(managedCommand))
         #expect(commands.contains(foreignCommand))
     }
 
-    @Test("Claude uninstall removes only the hook it wrote")
-    func claudeUninstallRemovesOnlyOurs() throws {
+    @Test
+    func `Claude uninstall removes only the hook it wrote`() throws {
         let installed = try ClaudeHookInstaller.installSettingsJSON(
-            existingData: try foreignSettingsJSON(),
-            hookCommand: managedCommand
+            existingData: foreignSettingsJSON(),
+            hookCommand: managedCommand,
         )
         let removed = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: installed.contents,
-            managedCommand: managedCommand
+            managedCommand: managedCommand,
         )
-        let commands = try hookCommands(in: try #require(removed.contents))
+        let commands = try hookCommands(in: #require(removed.contents))
 
         #expect(commands.contains(foreignCommand))
         #expect(!commands.contains(managedCommand))
         #expect(removed.changed)
     }
 
-    @Test("Claude uninstall without our hooks leaves the file byte-for-byte alone")
-    func claudeUninstallNoOpLeavesForeignFileUntouched() throws {
+    @Test
+    func `Claude uninstall without our hooks leaves the file byte-for-byte alone`() throws {
         let existing = try foreignSettingsJSON()
         let removed = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: existing,
-            managedCommand: managedCommand
+            managedCommand: managedCommand,
         )
 
         #expect(!removed.changed)
@@ -119,8 +118,8 @@ struct HookIsolationTests {
         #expect(!removed.managedHooksPresent)
     }
 
-    @Test("Claude hook edits preserve malformed foreign entries")
-    func claudeEditsPreserveMalformedForeignEntries() throws {
+    @Test
+    func `Claude hook edits preserve malformed foreign entries`() throws {
         let foreignEntries: [Any] = [
             "opaque entry",
             ["foreign": true],
@@ -145,7 +144,7 @@ struct HookIsolationTests {
 
         let removed = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: installed.contents,
-            managedCommand: managedCommand
+            managedCommand: managedCommand,
         )
         let removedData = try #require(removed.contents)
         let removedObject = try JSONSerialization.jsonObject(with: removedData)
@@ -162,8 +161,8 @@ struct HookIsolationTests {
         #expect((remainingHooks?.last as? [String: String])?["command"] == foreignCommand)
     }
 
-    @Test("Codex hook edits preserve malformed foreign entries")
-    func codexEditsPreserveMalformedForeignEntries() throws {
+    @Test
+    func `Codex hook edits preserve malformed foreign entries`() throws {
         let codexCommand = CodexHookInstaller.hookCommand(for: "/Users/tester/.signal-light/bin/agent-hooks")
         let foreignEntries: [Any] = [
             "opaque entry",
@@ -189,7 +188,7 @@ struct HookIsolationTests {
 
         let removed = try CodexHookInstaller.uninstallHooksJSON(
             existingData: installed.contents,
-            managedCommand: codexCommand
+            managedCommand: codexCommand,
         )
         let removedData = try #require(removed.contents)
         let removedObject = try JSONSerialization.jsonObject(with: removedData)
@@ -206,8 +205,8 @@ struct HookIsolationTests {
         #expect((remainingHooks?.last as? [String: String])?["command"] == foreignCommand)
     }
 
-    @Test("Install refuses to replace a non-object hooks configuration")
-    func installRejectsMalformedHooksRoot() throws {
+    @Test
+    func `Install refuses to replace a non-object hooks configuration`() throws {
         let claude = try JSONSerialization.data(withJSONObject: ["hooks": "foreign value"])
         let codex = claude
 
@@ -219,27 +218,27 @@ struct HookIsolationTests {
         }
     }
 
-    @Test("Codex install and uninstall touch only this tool's entries")
-    func codexRoundTripKeepsForeign() throws {
+    @Test
+    func `Codex install and uninstall touch only this tool's entries`() throws {
         let installed = try CodexHookInstaller.installHooksJSON(
-            existingData: try foreignSettingsJSON(),
-            hookCommand: managedCommand
+            existingData: foreignSettingsJSON(),
+            hookCommand: managedCommand,
         )
-        var commands = try hookCommands(in: try #require(installed.contents))
+        var commands = try hookCommands(in: #require(installed.contents))
         #expect(commands.contains(foreignCommand))
         #expect(commands.contains(managedCommand))
 
         let removed = try CodexHookInstaller.uninstallHooksJSON(
             existingData: installed.contents,
-            managedCommand: managedCommand
+            managedCommand: managedCommand,
         )
-        commands = try hookCommands(in: try #require(removed.contents))
+        commands = try hookCommands(in: #require(removed.contents))
         #expect(commands.contains(foreignCommand))
         #expect(!commands.contains(managedCommand))
     }
 
-    @Test("Codex reinstall replaces only its previous command")
-    func codexReinstallReplacesPreviousCommand() throws {
+    @Test
+    func `Codex reinstall replaces only its previous command`() throws {
         let previousCommand = CodexHookInstaller.hookCommand(for: "/Users/tester/old/agent-hooks")
         let currentCommand = CodexHookInstaller.hookCommand(for: "/Users/tester/new/agent-hooks")
         let existing = try JSONSerialization.data(withJSONObject: [
@@ -254,20 +253,20 @@ struct HookIsolationTests {
         let installed = try CodexHookInstaller.installHooksJSON(
             existingData: existing,
             hookCommand: currentCommand,
-            previousHookCommand: previousCommand
+            previousHookCommand: previousCommand,
         )
-        let commands = try hookCommands(in: try #require(installed.contents))
+        let commands = try hookCommands(in: #require(installed.contents))
 
         #expect(!commands.contains(previousCommand))
         #expect(commands.contains(currentCommand))
         #expect(commands.contains(foreignCommand))
     }
 
-    @Test("Codex session starts include fork and exclude compaction")
-    func codexSessionStartMatcher() throws {
+    @Test
+    func `Codex session starts include fork and exclude compaction`() throws {
         let installed = try CodexHookInstaller.installHooksJSON(
             existingData: nil,
-            hookCommand: managedCommand
+            hookCommand: managedCommand,
         )
         let contents = try #require(installed.contents)
         let object = try JSONSerialization.jsonObject(with: contents)
@@ -280,11 +279,11 @@ struct HookIsolationTests {
         #expect(!matcher.contains("compact"))
     }
 
-    @Test("Claude session starts include fork and exclude compaction")
-    func claudeSessionStartMatcher() throws {
+    @Test
+    func `Claude session starts include fork and exclude compaction`() throws {
         let installed = try ClaudeHookInstaller.installSettingsJSON(
             existingData: nil,
-            hookCommand: managedCommand
+            hookCommand: managedCommand,
         )
         let contents = try #require(installed.contents)
         let object = try JSONSerialization.jsonObject(with: contents)
@@ -296,8 +295,8 @@ struct HookIsolationTests {
         #expect(matcher == "startup|resume|clear|fork")
     }
 
-    @Test("Managed hooks observe answers and completed tools")
-    func managedHooksObserveResolutionEvents() throws {
+    @Test
+    func `Managed hooks observe answers and completed tools`() throws {
         #expect(Set(ClaudeHookInstaller.managedEventNames) == [
             "SessionStart",
             "UserPromptSubmit",
@@ -323,14 +322,14 @@ struct HookIsolationTests {
         ])
         let claudeData = try #require(ClaudeHookInstaller.installSettingsJSON(
             existingData: nil,
-            hookCommand: managedCommand
+            hookCommand: managedCommand,
         ).contents)
         for eventName in ClaudeHookInstaller.managedEventNames {
             #expect(try hookTimeouts(for: eventName, in: claudeData) == [5])
         }
         let codexData = try #require(CodexHookInstaller.installHooksJSON(
             existingData: nil,
-            hookCommand: managedCommand
+            hookCommand: managedCommand,
         ).contents)
         for eventName in CodexHookInstaller.managedEventNames {
             let timeout = ["SessionEnd", "Interrupt"].contains(eventName) ? 3 : 5
@@ -346,7 +345,7 @@ struct HookIsolationTests {
 
         let installed = try ClaudeHookInstaller.installSettingsJSON(
             existingData: nil,
-            hookCommand: managedCommand
+            hookCommand: managedCommand,
         )
         let contents = try #require(installed.contents)
         let object = try JSONSerialization.jsonObject(with: contents)
@@ -356,26 +355,26 @@ struct HookIsolationTests {
         #expect(groups.contains { $0["matcher"] as? String == "AskUserQuestion" })
     }
 
-    @Test("Codex uninstall without our hooks leaves the file byte-for-byte alone")
-    func codexUninstallNoOpLeavesForeignFileUntouched() throws {
+    @Test
+    func `Codex uninstall without our hooks leaves the file byte-for-byte alone`() throws {
         let existing = try foreignSettingsJSON()
         let removed = try CodexHookInstaller.uninstallHooksJSON(
             existingData: existing,
-            managedCommand: managedCommand
+            managedCommand: managedCommand,
         )
 
         #expect(!removed.changed)
         #expect(removed.contents == existing)
     }
 
-    @Test("The managed hook command carries --source codex")
-    func codexHookCommandCarriesSource() {
+    @Test
+    func `The managed hook command carries --source codex`() {
         #expect(CodexHookInstaller.hookCommand(for: "/Users/tester/.signal-light/bin/agent-hooks")
             == "'/Users/tester/.signal-light/bin/agent-hooks' --source codex")
     }
 
-    @Test("The managed hooks binary installs inside the tool's own root")
-    func managedBinaryIsOwned() {
+    @Test
+    func `The managed hooks binary installs inside the tool's own root`() {
         let expected = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".signal-light", isDirectory: true)
             .appendingPathComponent("bin", isDirectory: true)
@@ -383,8 +382,8 @@ struct HookIsolationTests {
         #expect(ManagedHooksBinary.defaultURL().standardizedFileURL.path == expected.standardizedFileURL.path)
     }
 
-    @Test("Managed binary install refuses to replace a destination directory")
-    func managedBinaryPreservesDestinationDirectory() throws {
+    @Test
+    func `Managed binary install refuses to replace a destination directory`() throws {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("sl-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
         let source = scratch.appendingPathComponent("source")
@@ -404,8 +403,8 @@ struct HookIsolationTests {
         #expect(try String(contentsOf: marker, encoding: .utf8) == "keep")
     }
 
-    @Test("Configuration backups retain only the latest managed copy")
-    func repeatedBackupsKeepLatestCopy() throws {
+    @Test
+    func `Configuration backups retain only the latest managed copy`() throws {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("sl-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -432,8 +431,8 @@ struct HookIsolationTests {
         #expect(try Data(contentsOf: unrelatedBackup) == Data("keep this file".utf8))
     }
 
-    @Test("Uninstall finds managed hooks when the install manifest is missing")
-    func uninstallFindsHooksWithoutManifest() throws {
+    @Test
+    func `Uninstall finds managed hooks when the install manifest is missing`() throws {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("sl-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
         let claudeDirectory = scratch.appendingPathComponent("claude", isDirectory: true)
@@ -446,10 +445,10 @@ struct HookIsolationTests {
         let claudeCommand = ClaudeHookInstaller.hookCommand(for: binaryURL.path)
         let claudeSettings = try ClaudeHookInstaller.installSettingsJSON(
             existingData: nil,
-            hookCommand: claudeCommand
+            hookCommand: claudeCommand,
         )
         try #require(claudeSettings.contents).write(
-            to: claudeDirectory.appendingPathComponent("settings.json")
+            to: claudeDirectory.appendingPathComponent("settings.json"),
         )
 
         let codexCommand = CodexHookInstaller.hookCommand(for: binaryURL.path)
@@ -460,11 +459,11 @@ struct HookIsolationTests {
 
         let claudeManager = ClaudeHookInstallationManager(
             claudeDirectory: claudeDirectory,
-            managedHooksBinaryURL: binaryURL
+            managedHooksBinaryURL: binaryURL,
         )
         let codexManager = CodexHookInstallationManager(
             codexDirectory: codexDirectory,
-            managedHooksBinaryURL: binaryURL
+            managedHooksBinaryURL: binaryURL,
         )
         _ = try claudeManager.uninstall()
         _ = try codexManager.uninstall()
@@ -474,8 +473,8 @@ struct HookIsolationTests {
         #expect(try String(contentsOf: codexConfig, encoding: .utf8) == "[features]\nhooks = true\n")
     }
 
-    @Test("Agent hook upgrades and uninstall preserve third-party hooks")
-    func agentHookUpgradeAndUninstallPreserveForeignHooks() throws {
+    @Test
+    func `Agent hook upgrades and uninstall preserve third-party hooks`() throws {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("sl-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
         let claudeDirectory = scratch.appendingPathComponent("claude", isDirectory: true)
@@ -489,26 +488,28 @@ struct HookIsolationTests {
 
         let claudeManager = ClaudeHookInstallationManager(
             claudeDirectory: claudeDirectory,
-            managedHooksBinaryURL: claudeBinary
+            managedHooksBinaryURL: claudeBinary,
         )
         let codexManager = CodexHookInstallationManager(
             codexDirectory: codexDirectory,
             managedHooksBinaryURL: codexBinary,
-            featureKeyProvider: { .current }
+            featureKeyProvider: { .current },
         )
 
         _ = try claudeManager.install(hooksBinaryURL: source)
         _ = try codexManager.install(hooksBinaryURL: source)
 
         let claudeSettingsURL = claudeDirectory.appendingPathComponent("settings.json")
-        var claudeSettings = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: claudeSettingsURL)) as? [String: Any])
+        var claudeSettings = try #require(try JSONSerialization
+            .jsonObject(with: Data(contentsOf: claudeSettingsURL)) as? [String: Any])
         var claudeHooks = try #require(claudeSettings["hooks"] as? [String: Any])
         claudeHooks["PermissionRequest"] = [["hooks": [["type": "command", "command": foreignCommand]]]]
         claudeSettings["hooks"] = claudeHooks
         try JSONSerialization.data(withJSONObject: claudeSettings).write(to: claudeSettingsURL)
 
         let codexHooksURL = codexDirectory.appendingPathComponent("hooks.json")
-        var codexSettings = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: codexHooksURL)) as? [String: Any])
+        var codexSettings = try #require(try JSONSerialization
+            .jsonObject(with: Data(contentsOf: codexHooksURL)) as? [String: Any])
         var codexHooks = try #require(codexSettings["hooks"] as? [String: Any])
         codexHooks["PermissionRequest"] = [["hooks": [
             ["type": "command", "command": CodexHookInstaller.hookCommand(for: codexBinary.path)],
@@ -543,13 +544,13 @@ struct HookIsolationTests {
         #expect(try hookCommands(in: uninstalledCodex) == [foreignCommand])
         let codexConfig = try String(
             contentsOf: codexDirectory.appendingPathComponent("config.toml"),
-            encoding: .utf8
+            encoding: .utf8,
         )
         #expect(CodexHookInstaller.isCodexHooksFeatureEnabled(in: codexConfig))
     }
 
-    @Test("The locator honors SIGNAL_LIGHT_HOOKS_BINARY and ignores the old key")
-    func locatorEnvOverride() throws {
+    @Test
+    func `The locator honors SIGNAL_LIGHT_HOOKS_BINARY and ignores the old key`() throws {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("sl-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
         let tools = scratch.appendingPathComponent("tools", isDirectory: true)
@@ -565,14 +566,14 @@ struct HookIsolationTests {
         let viaNewKey = HooksBinaryLocator.locate(
             currentDirectory: empty,
             executableDirectory: empty,
-            environment: ["SIGNAL_LIGHT_HOOKS_BINARY": binary.path]
+            environment: ["SIGNAL_LIGHT_HOOKS_BINARY": binary.path],
         )
         #expect(viaNewKey == binary.standardizedFileURL)
 
         let viaOldKey = HooksBinaryLocator.locate(
             currentDirectory: empty,
             executableDirectory: empty,
-            environment: ["OPEN_ISLAND_HOOKS_BINARY": binary.path]
+            environment: ["OPEN_ISLAND_HOOKS_BINARY": binary.path],
         )
         #expect(viaOldKey != binary.standardizedFileURL)
     }

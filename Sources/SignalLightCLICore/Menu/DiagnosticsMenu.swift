@@ -34,7 +34,7 @@ enum DiagnosticsMenu {
                         await MenuCommandRunner.run(["sign"], terminal: terminal)
                     },
                 ]
-            }
+            },
         )
     }
 }

@@ -1,8 +1,7 @@
 import Darwin
 import Foundation
-import Testing
-
 @testable import SignalLightKit
+import Testing
 
 @Suite("Daemon cleanup")
 struct DaemonCleanupTests {
@@ -25,8 +24,8 @@ struct DaemonCleanupTests {
         #expect(result == 0)
     }
 
-    @Test("A dead socket file is removed, and the emptied root goes with it")
-    func deadSocketIsRemoved() throws {
+    @Test
+    func `A dead socket file is removed, and the emptied root goes with it`() throws {
         let (home, paths) = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
 
@@ -37,8 +36,8 @@ struct DaemonCleanupTests {
         #expect(!FileManager.default.fileExists(atPath: paths.bridgeSocketURL.path))
     }
 
-    @Test("A socket probed live once never comes back as residue")
-    func liveSocketProbeFlipStaysOutOfResidue() throws {
+    @Test
+    func `A socket probed live once never comes back as residue`() throws {
         let (home, paths) = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
 
@@ -59,8 +58,8 @@ struct DaemonCleanupTests {
         #expect(FileManager.default.fileExists(atPath: paths.bridgeSocketURL.path))
     }
 
-    @Test("A directory at the socket path is kept as a foreign entry")
-    func socketPathDirectoryIsPreserved() throws {
+    @Test
+    func `A directory at the socket path is kept as a foreign entry`() throws {
         let (home, paths) = try makeHome()
         try FileManager.default.removeItem(at: paths.bridgeSocketURL)
         try FileManager.default.createDirectory(at: paths.bridgeSocketURL, withIntermediateDirectories: false)
@@ -74,8 +73,8 @@ struct DaemonCleanupTests {
         #expect(try String(contentsOf: marker, encoding: .utf8) == "keep")
     }
 
-    @Test("A regular file at the socket path is preserved")
-    func socketPathRegularFileIsPreserved() throws {
+    @Test
+    func `A regular file at the socket path is preserved`() throws {
         let (home, paths) = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         try FileManager.default.removeItem(at: paths.bridgeSocketURL)
@@ -93,8 +92,8 @@ struct DaemonCleanupTests {
         #expect(try Data(contentsOf: paths.bridgeSocketURL) == contents)
     }
 
-    @Test("A symlink at the socket path is preserved")
-    func socketPathSymlinkIsPreserved() throws {
+    @Test
+    func `A symlink at the socket path is preserved`() throws {
         let (home, paths) = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         try FileManager.default.removeItem(at: paths.bridgeSocketURL)
@@ -109,8 +108,8 @@ struct DaemonCleanupTests {
         #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: paths.bridgeSocketURL.path)) != nil)
     }
 
-    @Test("A foreign LaunchAgent plist is preserved during cleanup")
-    func foreignLaunchAgentIsPreserved() throws {
+    @Test
+    func `A foreign LaunchAgent plist is preserved during cleanup`() throws {
         let (home, paths) = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         try FileManager.default.createDirectory(at: paths.launchAgentsDir, withIntermediateDirectories: true)
@@ -119,7 +118,7 @@ struct DaemonCleanupTests {
             programArguments: ["/usr/local/bin/another-product", "run"],
             stdoutPath: "/tmp/another.log",
             stderrPath: "/tmp/another.log",
-            runAtLoad: true
+            runAtLoad: true,
         ).serialize()
         try foreign.write(to: paths.launchAgentPlistURL)
 

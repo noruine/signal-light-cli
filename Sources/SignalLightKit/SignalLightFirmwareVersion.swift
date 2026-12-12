@@ -16,7 +16,8 @@ public struct SignalLightFirmwareVersion: Comparable, Sendable {
               let patch = Int(parts[2]),
               major >= 0,
               minor >= 0,
-              patch >= 0 else {
+              patch >= 0
+        else {
             return nil
         }
         self.major = major

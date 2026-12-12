@@ -26,21 +26,32 @@ enum ConfigMenu {
                         await editBucket(bucket, paths: paths, terminal: terminal)
                     }
                 }
-                items.append(MenuChoice("\(terminal.emoji(CLIGlyph.brightness))全局亮度  当前 \(settings.clampedBrightness)%", crumb: "全局亮度", pausesAfter: false) {
+                items.append(MenuChoice(
+                    "\(terminal.emoji(CLIGlyph.brightness))全局亮度  当前 \(settings.clampedBrightness)%",
+                    crumb: "全局亮度",
+                    pausesAfter: false,
+                ) {
                     await editBrightness(current: settings.clampedBrightness, terminal: terminal)
                 })
-                items.append(MenuChoice("\(terminal.emoji(CLIGlyph.power))\(settings.enabled ? "关闭信号灯" : "打开信号灯")", crumb: settings.enabled ? "关闭信号灯" : "打开信号灯") {
+                items.append(MenuChoice(
+                    "\(terminal.emoji(CLIGlyph.power))\(settings.enabled ? "关闭信号灯" : "打开信号灯")",
+                    crumb: settings.enabled ? "关闭信号灯" : "打开信号灯",
+                ) {
                     await MenuCommandRunner.run(["config", settings.enabled ? "off" : "on"], terminal: terminal)
                 })
                 items.append(MenuChoice("\(terminal.emoji(CLIGlyph.reset))恢复默认灯效", crumb: "恢复默认灯效") {
                     await confirmReset(terminal: terminal)
                 })
                 return items
-            }
+            },
         )
     }
 
-    private static func editBucket(_ bucket: SignalLightBucket, paths: SignalLightDaemonPaths, terminal: Terminal) async {
+    private static func editBucket(
+        _ bucket: SignalLightBucket,
+        paths: SignalLightDaemonPaths,
+        terminal: Terminal,
+    ) async {
         guard let settings = try? SignalLightSettingsStore.load(from: paths.settingsJSONURL) else {
             terminal.errorLine("灯效配置读取失败。")
             return
@@ -48,14 +59,19 @@ enum ConfigMenu {
         let current = settings.effect(for: bucket)
         let bucketName = SignalLightBucketDisplay.name(bucket)
 
-        guard let type = pickType(current: current, bucketName: bucketName, terminal: terminal) else { return }
-        guard let colors = pickColors(current: current, bucketName: bucketName, terminal: terminal) else { return }
+        guard let type = pickType(current: current, bucketName: bucketName, terminal: terminal),
+              let colors = pickColors(
+                  current: current,
+                  bucketName: bucketName,
+                  terminal: terminal,
+              ) else { return }
 
         var interval = 0
         if type != .solid {
             let fallbackInterval = current.intervalMs > 0 ? current.intervalMs : 1000
             // The prompt draws its own screen (step boundary included).
-            guard let value = MenuPrompt.integer("变化快慢（毫秒，数字越小越快）", default: fallbackInterval, terminal: terminal) else { return }
+            guard let value = MenuPrompt.integer("变化快慢（毫秒，数字越小越快）", default: fallbackInterval, terminal: terminal)
+            else { return }
             interval = value
         }
 
@@ -79,7 +95,11 @@ enum ConfigMenu {
 
     /// Effect type via an arrow-key list (no typing a code to look up). The
     /// current value is pre-highlighted so a bare Enter keeps it.
-    private static func pickType(current: SignalLightEffect, bucketName: String, terminal: Terminal) -> SignalLightEffectType? {
+    private static func pickType(
+        current: SignalLightEffect,
+        bucketName: String,
+        terminal: Terminal,
+    ) -> SignalLightEffectType? {
         let types: [SignalLightEffectType] = [.solid, .blink, .cycle, .breathe]
         let labels = types.map { "\(ConfigFormat.typeName($0))  \(terminal.dimmed($0.rawValue))" }
         let startIndex = types.firstIndex(of: current.type) ?? 0
@@ -94,7 +114,7 @@ enum ConfigMenu {
                 ]
             },
             footerHint: terminal.keyBar([.move, .enter("确认"), .escape("取消")]),
-            initialIndex: startIndex
+            initialIndex: startIndex,
         )
         guard case let .selected(index) = outcome else { return nil }
         return types[index]
@@ -104,7 +124,11 @@ enum ConfigMenu {
     /// the current selection. Fixed 红→黄→绿 order for the chosen subset; the
     /// 专业路 `config set --colors GYR` still allows an arbitrary cycle order
     /// for the rare case that needs it.
-    private static func pickColors(current: SignalLightEffect, bucketName: String, terminal: Terminal) -> [SignalLightColor]? {
+    private static func pickColors(
+        current: SignalLightEffect,
+        bucketName: String,
+        terminal: Terminal,
+    ) -> [SignalLightColor]? {
         let palette: [SignalLightColor] = [.red, .yellow, .green]
         let labels = palette.map(ConfigFormat.colorName)
         let preselected = Set(current.colors.compactMap { palette.firstIndex(of: $0) })
@@ -118,7 +142,7 @@ enum ConfigMenu {
                 context: {
                     ["第 2 步：哪些颜色"]
                 },
-                footerHint: terminal.keyBar([.move, .spaceToggle, .enter("确认"), .escape("返回")])
+                footerHint: terminal.keyBar([.move, .spaceToggle, .enter("确认"), .escape("返回")]),
             )
             guard let chosen else { return nil }
             if chosen.isEmpty {
@@ -135,9 +159,14 @@ enum ConfigMenu {
     /// currently active gives zero visible feedback that anything happened
     /// (e.g. editing "工作中" while the light is sitting idle). Skipped
     /// silently when no device is paired: there's nothing to preview.
-    private static func previewIfWanted(_ effect: SignalLightEffect, paths: SignalLightDaemonPaths, terminal: Terminal) async {
+    private static func previewIfWanted(
+        _ effect: SignalLightEffect,
+        paths: SignalLightDaemonPaths,
+        terminal: Terminal,
+    ) async {
         guard let device = try? SignalLightDeviceStore.load(from: paths.deviceJSONURL),
-              let deviceID = UUID(uuidString: device.identifier) else {
+              let deviceID = UUID(uuidString: device.identifier)
+        else {
             return
         }
         // The question owns its screen, and so does the preview it launches.

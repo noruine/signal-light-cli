@@ -6,7 +6,7 @@ struct Config: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "查看或修改灯效：每个状态怎么亮、全局亮度、总开关。",
         subcommands: [Show.self, Set.self, Brightness.self, On.self, Off.self, Reset.self],
-        defaultSubcommand: Show.self
+        defaultSubcommand: Show.self,
     )
 
     // MARK: show
@@ -26,7 +26,7 @@ struct Config: AsyncParsableCommand {
             if json {
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                print(String(data: try encoder.encode(settings), encoding: .utf8) ?? "{}")
+                try print(String(data: encoder.encode(settings), encoding: .utf8) ?? "{}")
                 return
             }
 
@@ -49,7 +49,7 @@ struct Config: AsyncParsableCommand {
     struct Set: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "set",
-            abstract: "设置某个状态的灯效（只改指定字段，其余保持不变）。"
+            abstract: "设置某个状态的灯效（只改指定字段，其余保持不变）。",
         )
 
         @OptionGroup var globals: GlobalOptions
@@ -74,7 +74,7 @@ struct Config: AsyncParsableCommand {
             guard type != nil || colors != nil || interval != nil else {
                 throw CLIError(
                     "没说改哪里。至少给一个 --type / --colors / --interval，比如：signal-light config set \(bucket) --type blink --colors Y --interval 300",
-                    exitCode: .usage
+                    exitCode: .usage,
                 )
             }
 
@@ -100,7 +100,10 @@ struct Config: AsyncParsableCommand {
             settings.effects[targetBucket] = effect
             try SignalLightSettingsStore.save(settings, to: paths.settingsJSONURL)
 
-            terminal.out("\(terminal.emoji(CLIGlyph.success))\(SignalLightBucketDisplay.name(targetBucket))灯效已更新：\(ConfigFormat.describe(effect))")
+            terminal
+                .out(
+                    "\(terminal.emoji(CLIGlyph.success))\(SignalLightBucketDisplay.name(targetBucket))灯效已更新：\(ConfigFormat.describe(effect))",
+                )
             ConfigReloadNotice.emit(terminal: terminal, paths: paths)
         }
     }
@@ -116,7 +119,7 @@ struct Config: AsyncParsableCommand {
         var percent: Int
 
         func run() async throws {
-            guard (0...100).contains(percent) else {
+            guard (0 ... 100).contains(percent) else {
                 throw CLIError("亮度只能是 0–100。", exitCode: .usage)
             }
             let terminal = globals.makeTerminal()
@@ -222,7 +225,7 @@ enum SignalLightBucketDisplay {
         guard let bucket = SignalLightBucket(rawValue: raw) else {
             throw CLIError(
                 "不认识这个状态 “\(raw)”。可以填：idle / running / needsApproval / needsAnswer。",
-                exitCode: .usage
+                exitCode: .usage,
             )
         }
         return bucket

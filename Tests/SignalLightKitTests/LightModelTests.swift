@@ -1,12 +1,11 @@
 import Foundation
-import Testing
-
 @testable import SignalLightKit
+import Testing
 
 @Suite("Light model")
 struct LightModelTests {
-    @Test("Effect commands survive an encode/decode round trip")
-    func effectRoundTrip() throws {
+    @Test
+    func `Effect commands survive an encode/decode round trip`() throws {
         let effect = SignalLightEffect(type: .breathe, colors: [.yellow, .red], intervalMs: 1200)
         let command = SignalLightCommandEncoder.encode(effect)
         #expect(command == "EFFECT:BREATHE:YR:1200")
@@ -15,17 +14,17 @@ struct LightModelTests {
         #expect(decoded == effect)
     }
 
-    @Test("Malformed effect commands decode to nil, never a crash")
-    func malformedEffect() {
+    @Test
+    func `Malformed effect commands decode to nil, never a crash`() {
         for text in ["", "EFFECT", "EFFECT:NOPE:R:1", "EFFECT:SOLID:X:1", "EFFECT:SOLID:R"] {
             #expect(SignalLightCommandEncoder.decode(text) == nil, "\(text) must not decode")
         }
     }
 
-    @Test("Firmware versions parse and compare numerically")
-    func firmwareVersions() throws {
-        #expect(SignalLightFirmwareVersion("1.9.0")! < SignalLightFirmwareVersion("1.10.0")!)
-        #expect(SignalLightFirmwareVersion("1.2.3")! == SignalLightFirmwareVersion("1.2.3")!)
+    @Test
+    func `Firmware versions parse and compare numerically`() throws {
+        #expect(try #require(SignalLightFirmwareVersion("1.9.0")) < #require(SignalLightFirmwareVersion("1.10.0")))
+        #expect(try SignalLightFirmwareVersion("1.2.3") == #require(SignalLightFirmwareVersion("1.2.3")))
         #expect(SignalLightFirmwareVersion("2.0") == nil)
         #expect(SignalLightFirmwareVersion("a.b.c") == nil)
         #expect(SignalLightFirmwareVersion("-1.2.3") == nil)
@@ -33,16 +32,16 @@ struct LightModelTests {
         #expect(SignalLightFirmwareVersion("1.2.-3") == nil)
     }
 
-    @Test("Bucket raw values are a persisted contract")
-    func bucketRawValues() {
+    @Test
+    func `Bucket raw values are a persisted contract`() {
         #expect(SignalLightBucket.needsApproval.rawValue == "needsApproval")
         #expect(SignalLightBucket.needsAnswer.rawValue == "needsAnswer")
         #expect(SignalLightBucket.running.rawValue == "running")
         #expect(SignalLightBucket.idle.rawValue == "idle")
     }
 
-    @Test("Settings survive a save/load round trip")
-    func settingsRoundTrip() throws {
+    @Test
+    func `Settings survive a save/load round trip`() throws {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "signal-light-test-\(UUID().uuidString)")
             .appending(path: "settings.json")
@@ -58,15 +57,15 @@ struct LightModelTests {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
-    @Test("A missing settings file loads defaults")
-    func settingsMissingFile() throws {
+    @Test
+    func `A missing settings file loads defaults`() throws {
         let url = URL(filePath: "/tmp/signal-light-absent-\(UUID().uuidString)/settings.json")
         let loaded = try SignalLightSettingsStore.load(from: url)
         #expect(loaded == SignalLightSettings.default)
     }
 
-    @Test("Settings reject empty colors and invalid animation intervals")
-    func invalidEffectsAreRejectedAtStoreBoundary() throws {
+    @Test
+    func `Settings reject empty colors and invalid animation intervals`() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -74,7 +73,7 @@ struct LightModelTests {
         let invalidSettings = SignalLightSettings(
             effects: [.running: SignalLightEffect(type: .blink, colors: [], intervalMs: 0)],
             brightness: 100,
-            enabled: true
+            enabled: true,
         )
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try JSONEncoder().encode(invalidSettings).write(to: url)
@@ -96,8 +95,8 @@ struct LightModelTests {
         #expect(!FileManager.default.fileExists(atPath: unsavedURL.deletingLastPathComponent().path))
     }
 
-    @Test("Solid effects allow a zero interval in persisted settings")
-    func solidEffectAllowsZeroInterval() throws {
+    @Test
+    func `Solid effects allow a zero interval in persisted settings`() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-test-\(UUID().uuidString)")
             .appendingPathComponent("settings.json")
@@ -110,8 +109,8 @@ struct LightModelTests {
         #expect(try SignalLightSettingsStore.load(from: url) == settings)
     }
 
-    @Test("Paired device survives a save/load round trip")
-    func deviceRoundTrip() throws {
+    @Test
+    func `Paired device survives a save/load round trip`() throws {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "signal-light-test-\(UUID().uuidString)")
             .appending(path: "device.json")
@@ -123,8 +122,8 @@ struct LightModelTests {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
-    @Test("Daemon state survives a save/load round trip")
-    func daemonStateRoundTrip() throws {
+    @Test
+    func `Daemon state survives a save/load round trip`() throws {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "signal-light-test-\(UUID().uuidString)")
             .appending(path: "state.json")
@@ -137,11 +136,11 @@ struct LightModelTests {
                     source: .codex,
                     sessionID: "s1",
                     phase: .waitingForApproval,
-                    lastEventAt: Date(timeIntervalSince1970: 1_699_999_000)
+                    lastEventAt: Date(timeIntervalSince1970: 1_699_999_000),
                 ),
             ],
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            pid: 4321
+            pid: 4321,
         )
 
         try SignalLightDaemonStateStore.save(state, to: url)
@@ -150,8 +149,8 @@ struct LightModelTests {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
-    @Test("Older daemon snapshots decode without per-session timestamps")
-    func legacyDaemonStateDecodes() throws {
+    @Test
+    func `Older daemon snapshots decode without per-session timestamps`() throws {
         let json = #"{"ble":"connected","deviceName":"mylight","currentBucket":"idle","sessions":[{"source":"codex","sessionID":"s1","phase":"idle"}],"updatedAt":"2023-11-14T22:13:20Z","pid":4321}"#
         let state = try JSONDecoder.iso8601.decode(SignalLightDaemonState.self, from: Data(json.utf8))
 

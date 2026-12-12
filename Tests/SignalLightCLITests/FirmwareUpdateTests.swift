@@ -1,12 +1,11 @@
 import Foundation
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("Firmware download files")
 struct FirmwareUpdateTests {
-    @Test("Download paths never reuse or remove a user's same-version file")
-    func downloadPathsAreUnique() throws {
+    @Test
+    func `Download paths never reuse or remove a user's same-version file`() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-firmware-test-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

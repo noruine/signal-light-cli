@@ -54,7 +54,10 @@ enum Installation {
     /// grant — the flapping a one-time `signal-light sign` fixes.
     static func printSigningWarningIfNeeded(paths: SignalLightDaemonPaths, terminal: Terminal) {
         guard case .unstable = CodeSigning.state(of: paths.binURL) else { return }
-        terminal.out("\(terminal.emoji(CLIGlyph.warning))\(terminal.warning("这个构建使用临时签名：重新构建后蓝牙权限可能失效，运行 signal-light sign 配置固定签名。"))")
+        terminal
+            .out(
+                "\(terminal.emoji(CLIGlyph.warning))\(terminal.warning("这个构建使用临时签名：重新构建后蓝牙权限可能失效，运行 signal-light sign 配置固定签名。"))",
+            )
     }
 
     // MARK: - Steps
@@ -127,7 +130,8 @@ enum Installation {
             .resolvingSymlinksInPath()
             .deletingLastPathComponent()
         guard let repoRoot = executableDirectory.flatMap({ SourceStamp.repoRoot(containing: $0) }),
-              let stamp = SourceStamp.compute(repoRoot: repoRoot) else {
+              let stamp = SourceStamp.compute(repoRoot: repoRoot)
+        else {
             BuildRecord.remove(paths: paths)
             return
         }
@@ -135,7 +139,7 @@ enum Installation {
             try BuildRecord(
                 sourceRepo: repoRoot.path,
                 sourceStamp: stamp,
-                sourceVersion: AppVersion.sourceVersion(repoRoot: repoRoot)
+                sourceVersion: AppVersion.sourceVersion(repoRoot: repoRoot),
             ).save(paths: paths)
         } catch {
             terminal.warn("记录构建来源失败：\(error)")
@@ -176,7 +180,8 @@ enum Installation {
         try validatePathDestination(paths: paths, fileManager: fileManager)
 
         if fileManager.fileExists(atPath: paths.pathSymlinkURL.path)
-            || (try? fileManager.destinationOfSymbolicLink(atPath: paths.pathSymlinkURL.path)) != nil {
+            || (try? fileManager.destinationOfSymbolicLink(atPath: paths.pathSymlinkURL.path)) != nil
+        {
             try fileManager.removeItem(at: paths.pathSymlinkURL)
         }
         try fileManager.createSymbolicLink(at: paths.pathSymlinkURL, withDestinationURL: paths.binURL)
@@ -185,13 +190,13 @@ enum Installation {
 
     static func validatePathDestination(
         paths: SignalLightDaemonPaths,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
     ) throws {
         if (try? fileManager.destinationOfSymbolicLink(atPath: paths.pathSymlinkURL.path)) != nil {
             guard paths.owns(paths.pathSymlinkURL, fileManager: fileManager) else {
                 throw CLIError(
                     "\(displayPath(paths.pathSymlinkURL)) 已存在且不属于本工具，安装不会替换它。请先自行处理该路径。",
-                    exitCode: .noInput
+                    exitCode: .noInput,
                 )
             }
             return
@@ -201,12 +206,12 @@ enum Installation {
         if attributes[.type] as? FileAttributeType == .typeDirectory {
             throw CLIError(
                 "\(displayPath(paths.pathSymlinkURL)) 是个目录，安装不会去动它；把它挪走再装。",
-                exitCode: .noInput
+                exitCode: .noInput,
             )
         }
         throw CLIError(
             "\(displayPath(paths.pathSymlinkURL)) 已存在且不属于本工具，安装不会替换它。请先自行处理该路径。",
-            exitCode: .noInput
+            exitCode: .noInput,
         )
     }
 

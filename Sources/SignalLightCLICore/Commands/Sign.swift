@@ -15,7 +15,7 @@ struct Sign: AsyncParsableCommand {
 
         创建证书时 macOS 请求一次授权；后台服务在运行的话，签名后会重启
         一次并再次请求蓝牙权限。
-        """
+        """,
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -59,7 +59,7 @@ struct Sign: AsyncParsableCommand {
             let certURL = try SigningIdentity.importIdentity(
                 storeDirectory: storeDirectory,
                 keychain: keychain,
-                processRunner: runner
+                processRunner: runner,
             )
             terminal.progress("    • 创建签名身份 → \(PathText.abbreviated(certURL, relativeTo: paths.home))")
 
@@ -70,7 +70,7 @@ struct Sign: AsyncParsableCommand {
                     信任授权未完成，无法使用固定签名。手动执行这条命令后重试：
                       \(SigningIdentity.manualTrustCommand(certURL: certURL, keychain: keychain))
                     """,
-                    exitCode: .noInput
+                    exitCode: .noInput,
                 )
             }
         }
@@ -102,7 +102,7 @@ struct Sign: AsyncParsableCommand {
         guard terminal.isInteractive else {
             throw CLIError(
                 "会往登录钥匙串写入自签名证书与私钥；非交互环境必须加 --yes。",
-                exitCode: .usage
+                exitCode: .usage,
             )
         }
         terminal.out("会往登录钥匙串写入自签名证书与私钥，并重新签名已安装的程序；服务在运行时重启一次，期间 macOS 弹一次授权。")

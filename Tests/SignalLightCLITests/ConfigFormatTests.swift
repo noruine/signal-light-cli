@@ -1,21 +1,20 @@
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("Effect interval validation")
 struct ConfigFormatTests {
-    @Test("Solid effects allow zero interval")
-    func solidAllowsZeroInterval() {
+    @Test
+    func `Solid effects allow zero interval`() {
         #expect(ConfigFormat.intervalValidationError(0, for: .solid) == nil)
     }
 
-    @Test("Animated effects require a positive interval")
-    func animatedEffectsRequirePositiveInterval() {
+    @Test
+    func `Animated effects require a positive interval`() {
         #expect(ConfigFormat.intervalValidationError(0, for: .blink)?.message.contains("大于 0") == true)
     }
 
-    @Test("All effects reject negative intervals")
-    func negativeIntervalIsRejected() {
+    @Test
+    func `All effects reject negative intervals`() {
         #expect(ConfigFormat.intervalValidationError(-1, for: .solid)?.message == "间隔不能是负数。")
     }
 }

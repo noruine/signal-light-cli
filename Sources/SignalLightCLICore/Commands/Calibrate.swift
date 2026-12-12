@@ -4,7 +4,7 @@ import SignalLightKit
 
 struct Calibrate: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "接线校准：逐个点亮 GPIO，记录红/黄/绿各接在哪个引脚，然后写进设备。"
+        abstract: "接线校准：逐个点亮 GPIO，记录红/黄/绿各接在哪个引脚，然后写进设备。",
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -20,7 +20,8 @@ struct Calibrate: AsyncParsableCommand {
         }
 
         guard let device = try SignalLightStores.loadPairedDevice(from: paths.deviceJSONURL),
-              let deviceID = UUID(uuidString: device.identifier) else {
+              let deviceID = UUID(uuidString: device.identifier)
+        else {
             throw CLIError(ContextText.choose(cli: "还没配对，请运行 signal-light pair。", menu: "还没配对。"), exitCode: .noInput)
         }
 
@@ -40,7 +41,10 @@ struct Calibrate: AsyncParsableCommand {
         try await session.sendCommand(SignalLightControlCommand.off)
 
         if let config = try? await session.getConfig() {
-            terminal.out("当前引脚映射：红=\(config.pins[.red].map(String.init) ?? "?") 黄=\(config.pins[.yellow].map(String.init) ?? "?") 绿=\(config.pins[.green].map(String.init) ?? "?")")
+            terminal
+                .out(
+                    "当前引脚映射：红=\(config.pins[.red].map(String.init) ?? "?") 黄=\(config.pins[.yellow].map(String.init) ?? "?") 绿=\(config.pins[.green].map(String.init) ?? "?")",
+                )
         }
 
         terminal.out("")
@@ -91,11 +95,12 @@ struct Calibrate: AsyncParsableCommand {
     private func saveMappingIfComplete(
         _ wizard: SignalLightCalibrationWizard,
         session: SignalLightBLESession,
-        terminal: Terminal
+        terminal: Terminal,
     ) async throws {
         guard let red = wizard.mapping[.red],
               let yellow = wizard.mapping[.yellow],
-              let green = wizard.mapping[.green] else {
+              let green = wizard.mapping[.green]
+        else {
             terminal.out("")
             terminal.warn("三色没有配齐，未保存。重新校准：signal-light calibrate")
             return
@@ -156,23 +161,23 @@ struct Calibrate: AsyncParsableCommand {
             guard read(STDIN_FILENO, &byte, 1) == 1 else { return nil }
 
             switch byte {
-            case 0x0A, 0x0D, 0x20:  // Enter / Space
+            case 0x0A, 0x0D, 0x20: // Enter / Space
                 return .nothing
-            case 0x72, 0x52:  // r / R
+            case 0x72, 0x52: // r / R
                 return .red
-            case 0x79, 0x59:  // y / Y
+            case 0x79, 0x59: // y / Y
                 return .yellow
-            case 0x67, 0x47:  // g / G
+            case 0x67, 0x47: // g / G
                 return .green
-            case 0x6E, 0x4E:  // n / N
+            case 0x6E, 0x4E: // n / N
                 return .nothing
-            case 0x03, 0x04:  // Ctrl-C / Ctrl-D
+            case 0x03, 0x04: // Ctrl-C / Ctrl-D
                 return nil
-            case 0x1B:  // Esc, or an arrow-key sequence
+            case 0x1B: // Esc, or an arrow-key sequence
                 if case .lone = RawMode.classifyEscape() { return nil }
-                // Arrow/other sequence: ignore.
+            // Arrow/other sequence: ignore.
             default:
-                continue  // unknown key: wait for a valid one
+                continue // unknown key: wait for a valid one
             }
         }
     }

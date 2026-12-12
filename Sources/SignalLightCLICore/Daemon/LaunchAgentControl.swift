@@ -15,7 +15,7 @@ public struct LaunchAgentControl {
     public init(
         paths: SignalLightDaemonPaths,
         processRunner: ProcessRunning = SystemProcessRunner(),
-        uid: uid_t = getuid()
+        uid: uid_t = getuid(),
     ) {
         self.paths = paths
         self.processRunner = processRunner
@@ -43,7 +43,9 @@ public struct LaunchAgentControl {
     /// `autostart status`.
     public func currentRunAtLoad() -> Bool? {
         guard let data = try? Data(contentsOf: paths.launchAgentPlistURL),
-              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
+              let plist = try? PropertyListSerialization
+                  .propertyList(from: data, options: [], format: nil) as? [String: Any]
+        else {
             return nil
         }
         return plist["RunAtLoad"] as? Bool
@@ -70,8 +72,10 @@ public struct LaunchAgentControl {
 
     private func installedBinaryPath() -> String? {
         guard let data = try? Data(contentsOf: paths.launchAgentPlistURL),
-              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
-              let arguments = plist["ProgramArguments"] as? [String] else {
+              let plist = try? PropertyListSerialization
+                  .propertyList(from: data, options: [], format: nil) as? [String: Any],
+              let arguments = plist["ProgramArguments"] as? [String]
+        else {
             return nil
         }
         return arguments.first
@@ -85,7 +89,7 @@ public struct LaunchAgentControl {
         if entryExists, !paths.owns(paths.launchAgentPlistURL, fileManager: fileManager) {
             throw CLIError(
                 "LaunchAgent 配置已存在且不属于本工具，安装不会覆盖：\(plistPath)",
-                exitCode: .noInput
+                exitCode: .noInput,
             )
         }
 
@@ -94,7 +98,7 @@ public struct LaunchAgentControl {
             programArguments: [binaryPath, "run"],
             stdoutPath: paths.logURL.path,
             stderrPath: paths.logURL.path,
-            runAtLoad: runAtLoad
+            runAtLoad: runAtLoad,
         )
         try fileManager.createDirectory(at: paths.launchAgentsDir, withIntermediateDirectories: true)
         try spec.serialize().write(to: paths.launchAgentPlistURL, options: .atomic)
@@ -130,7 +134,10 @@ public struct LaunchAgentControl {
 
     public func bootstrap() throws {
         guard FileManager.default.fileExists(atPath: paths.launchAgentPlistURL.path) else {
-            throw CLIError(ContextText.choose(cli: "服务还没登记，请运行 signal-light service start。", menu: "服务还没登记。"), exitCode: .noInput)
+            throw CLIError(
+                ContextText.choose(cli: "服务还没登记，请运行 signal-light service start。", menu: "服务还没登记。"),
+                exitCode: .noInput,
+            )
         }
         try runChecked(["bootstrap", domainTarget, paths.launchAgentPlistURL.path], failureContext: "启动服务失败")
     }
@@ -157,7 +164,8 @@ public struct LaunchAgentControl {
 
     public func jobInfo() -> JobInfo {
         guard let result = try? processRunner.run(SystemBinary.launchctl, arguments: ["print", serviceTarget]),
-              result.exitCode == 0 else {
+              result.exitCode == 0
+        else {
             return JobInfo(isLoaded: false, pid: nil)
         }
         return JobInfo(isLoaded: true, pid: parsePID(from: result.stdout))

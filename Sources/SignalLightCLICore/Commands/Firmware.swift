@@ -5,7 +5,7 @@ import SignalLightKit
 struct Firmware: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "固件：检查新版本或通过蓝牙无线升级（OTA）。",
-        subcommands: [Check.self, Update.self]
+        subcommands: [Check.self, Update.self],
     )
 
     // MARK: check
@@ -21,7 +21,11 @@ struct Firmware: AsyncParsableCommand {
         func run() async throws {
             let terminal = globals.makeTerminal()
             let paths = SignalLightDaemonPaths.current()
-            let availability = try await FirmwareSupport.checkAvailability(explicitVersion: current, terminal: terminal, paths: paths)
+            let availability = try await FirmwareSupport.checkAvailability(
+                explicitVersion: current,
+                terminal: terminal,
+                paths: paths,
+            )
             FirmwareSupport.printCheckResult(availability, terminal: terminal)
             if case .updateAvailable = availability {
                 terminal.out("    升级：signal-light firmware update")
@@ -47,8 +51,12 @@ struct Firmware: AsyncParsableCommand {
             let paths = SignalLightDaemonPaths.current()
 
             guard let device = try SignalLightStores.loadPairedDevice(from: paths.deviceJSONURL),
-                  let deviceID = UUID(uuidString: device.identifier) else {
-                throw CLIError(ContextText.choose(cli: "还没配对，请运行 signal-light pair。", menu: "还没配对。"), exitCode: .noInput)
+                  let deviceID = UUID(uuidString: device.identifier)
+            else {
+                throw CLIError(
+                    ContextText.choose(cli: "还没配对，请运行 signal-light pair。", menu: "还没配对。"),
+                    exitCode: .noInput,
+                )
             }
 
             // Checked before anything is paused or connected: a script that
@@ -128,7 +136,7 @@ struct Firmware: AsyncParsableCommand {
         /// normal outcome for `firmware update`, not an error.
         private func resolveFirmwareFile(
             session: SignalLightBLESession,
-            terminal: Terminal
+            terminal: Terminal,
         ) async throws -> (url: URL, isDownloaded: Bool)? {
             if let file {
                 // The explicit path used to skip the warning entirely, so the
@@ -148,7 +156,7 @@ struct Firmware: AsyncParsableCommand {
             let availability = try await runWhileListeningForCancel(terminal: terminal) {
                 try await FirmwareUpdateChecker().check(
                     hardware: info.hardware,
-                    currentVersion: info.version
+                    currentVersion: info.version,
                 )
             }
             FirmwareSupport.printCheckResult(availability, terminal: terminal)
@@ -161,7 +169,8 @@ struct Firmware: AsyncParsableCommand {
                 return nil
             }
             MenuActionScreen.setFooter(terminal.keyBar([.escape("取消")]))
-            terminal.progress("\(terminal.emoji(CLIGlyph.firmware))正在下载固件（\(info.hardware)，最长约 1 分钟，按 Esc 或 Ctrl-C 取消）…")
+            terminal
+                .progress("\(terminal.emoji(CLIGlyph.firmware))正在下载固件（\(info.hardware)，最长约 1 分钟，按 Esc 或 Ctrl-C 取消）…")
             do {
                 let downloaded = try await runWhileListeningForCancel(terminal: terminal) {
                     try await FirmwareUpdateChecker().downloadLatest(hardware: info.hardware)
@@ -192,7 +201,7 @@ struct Firmware: AsyncParsableCommand {
                         // Cancellation lands here, between chunks.
                         try Task.checkCancellation()
                         let end = min(offset + chunkSize, data.count)
-                        try await session.sendData(data.subdata(in: offset..<end))
+                        try await session.sendData(data.subdata(in: offset ..< end))
                         offset = end
                         Self.renderProgress(sent: offset, total: data.count, terminal: terminal)
                     }
@@ -203,7 +212,7 @@ struct Firmware: AsyncParsableCommand {
                 // image and is verifying it, so Esc and Ctrl-C only get a note.
                 try await runWhileAnsweringInterruptKeys(
                     terminal: terminal,
-                    note: "正在提交，不能中断；即将完成。"
+                    note: "正在提交，不能中断；即将完成。",
                 ) {
                     MenuActionScreen.setFooter("设备正在提交，暂不能取消")
                     terminal.progress("正在校验并提交…")
@@ -264,7 +273,7 @@ enum FirmwareSupport {
     static func checkAvailability(
         explicitVersion: String?,
         terminal: Terminal,
-        paths: SignalLightDaemonPaths
+        paths: SignalLightDaemonPaths,
     ) async throws -> FirmwareUpdateAvailability {
         let info = try await resolveDeviceInfo(explicitVersion: explicitVersion, terminal: terminal, paths: paths)
         if explicitVersion != nil {
@@ -272,7 +281,10 @@ enum FirmwareSupport {
             // the manifest below is always the legacy board's. Say which one
             // was compared, or a non-esp32c3 user would read a verdict about
             // somebody else's hardware.
-            terminal.progress("\(terminal.emoji(CLIGlyph.firmware))跳过读设备，按 \(SignalLightDeviceInfo.legacyHardware) 的固件清单检查…")
+            terminal
+                .progress(
+                    "\(terminal.emoji(CLIGlyph.firmware))跳过读设备，按 \(SignalLightDeviceInfo.legacyHardware) 的固件清单检查…",
+                )
         }
         terminal.progress("\(terminal.emoji(CLIGlyph.firmware))正在检查更新…")
         return try await FirmwareUpdateChecker().check(hardware: info.hardware, currentVersion: info.version)
@@ -293,14 +305,15 @@ enum FirmwareSupport {
     private static func resolveDeviceInfo(
         explicitVersion: String?,
         terminal: Terminal,
-        paths: SignalLightDaemonPaths
+        paths: SignalLightDaemonPaths,
     ) async throws -> SignalLightDeviceInfo {
         if let explicitVersion {
             return SignalLightDeviceInfo(hardware: SignalLightDeviceInfo.legacyHardware, version: explicitVersion)
         }
 
         guard let device = try SignalLightStores.loadPairedDevice(from: paths.deviceJSONURL),
-              let deviceID = UUID(uuidString: device.identifier) else {
+              let deviceID = UUID(uuidString: device.identifier)
+        else {
             throw CLIError("还没配对，读不到灯上的固件版本；先配对，或自行指定版本号：--current x.y.z。", exitCode: .noInput)
         }
 
@@ -310,7 +323,7 @@ enum FirmwareSupport {
             terminal.progress("\(terminal.emoji(CLIGlyph.search))正在读取固件版本…")
             try await session.connect(onRetry: { terminal.progress("还没连上，正在重试…") })
             defer { session.disconnect() }
-            return SignalLightDeviceInfo.parse(try await session.readInfo())
+            return try await SignalLightDeviceInfo.parse(session.readInfo())
         }
     }
 }
@@ -332,7 +345,7 @@ private enum UserCancellation: Error {
 /// that is how the stop reaches it.
 private func runWhileListeningForCancel<T: Sendable>(
     terminal: Terminal,
-    _ body: @escaping @Sendable () async throws -> T
+    _ body: @escaping @Sendable () async throws -> T,
 ) async throws -> T {
     guard terminal.isInteractive else {
         return try await body()
@@ -360,7 +373,7 @@ private func runWhileListeningForCancel<T: Sendable>(
 private func runWhileAnsweringInterruptKeys<T: Sendable>(
     terminal: Terminal,
     note: String,
-    _ body: @escaping @Sendable () async throws -> T
+    _ body: @escaping @Sendable () async throws -> T,
 ) async throws -> T {
     guard terminal.isInteractive else {
         return try await body()

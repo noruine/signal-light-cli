@@ -90,9 +90,9 @@ enum RawMode {
 
     /// What a just-read `Esc` byte (0x1B) turned out to be.
     enum Escape {
-        case lone       // a real Escape keypress → treat as cancel/back
+        case lone // a real Escape keypress → treat as cancel/back
         case up, down, left, right
-        case otherSequence  // some other CSI/SS3 (Home, F-keys, …) → ignore
+        case otherSequence // some other CSI/SS3 (Home, F-keys, …) → ignore
     }
 
     /// Classifies an `Esc` after it's been read: is it the user pressing
@@ -105,11 +105,11 @@ enum RawMode {
     /// behaves identically everywhere.
     static func classifyEscape() -> Escape {
         var pfd = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
-        guard poll(&pfd, 1, 60) > 0 else { return .lone }  // nothing followed → real Esc
+        guard poll(&pfd, 1, 60) > 0 else { return .lone } // nothing followed → real Esc
 
         var intro: UInt8 = 0
-        guard read(STDIN_FILENO, &intro, 1) == 1 else { return .lone }
-        guard intro == 0x5B || intro == 0x4F else { return .lone }  // not CSI/SS3 → treat as Esc
+        guard read(STDIN_FILENO, &intro, 1) == 1,
+              intro == 0x5B || intro == 0x4F else { return .lone } // not CSI/SS3 → treat as Esc
 
         var final: UInt8 = 0
         guard read(STDIN_FILENO, &final, 1) == 1 else { return .lone }
@@ -121,17 +121,16 @@ enum RawMode {
         default:
             // Consume any remaining bytes up to the sequence's final byte so
             // they don't leak into the next read.
-            if !(0x40...0x7E).contains(final) {
+            if !(0x40 ... 0x7E).contains(final) {
                 var b: UInt8 = 0
                 while read(STDIN_FILENO, &b, 1) == 1 {
-                    if (0x40...0x7E).contains(b) { break }
+                    if (0x40 ... 0x7E).contains(b) { break }
                 }
             }
             return .otherSequence
         }
     }
 }
-
 
 /// Restores the terminal when a fatal signal (Ctrl-C, `kill`, the terminal
 /// closing) arrives while raw mode is active. Without it the `defer restore`
@@ -149,6 +148,7 @@ private final class RawModeSignalGuard: @unchecked Sendable {
         inAlternateScreen = active
         lock.unlock()
     }
+
     /// Remembers the settings to put back and, once per process, installs the
     /// handlers. `SIG_IGN` first: a dispatch source only sees the signal when
     /// the default disposition isn't there to kill the process outright.

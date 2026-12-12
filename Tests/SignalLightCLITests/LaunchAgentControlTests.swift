@@ -1,13 +1,12 @@
 import Foundation
-import Testing
-import SignalLightKit
-
 @testable import SignalLightCLICore
+import SignalLightKit
+import Testing
 
 @Suite("LaunchAgent control")
 struct LaunchAgentControlTests {
-    @Test("A foreign plist at the product path is not overwritten")
-    func foreignPlistIsPreserved() throws {
+    @Test
+    func `A foreign plist at the product path is not overwritten`() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-launchagent-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -19,7 +18,7 @@ struct LaunchAgentControlTests {
             programArguments: ["/usr/local/bin/another-product", "run"],
             stdoutPath: "/tmp/another.log",
             stderrPath: "/tmp/another.log",
-            runAtLoad: true
+            runAtLoad: true,
         ).serialize()
         try foreign.write(to: paths.launchAgentPlistURL)
 
@@ -30,24 +29,24 @@ struct LaunchAgentControlTests {
         #expect(try Data(contentsOf: paths.launchAgentPlistURL) == foreign)
     }
 
-    @Test("Waits for the daemon process to exit after bootout")
-    func waitsForProcessExit() async throws {
+    @Test
+    func `Waits for the daemon process to exit after bootout`() async throws {
         let control = LaunchAgentControl(
             paths: SignalLightDaemonPaths(home: URL(fileURLWithPath: "/tmp")),
-            processRunner: LaunchctlStub(pid: 2_000_000_000, bootoutExitCode: 0)
+            processRunner: LaunchctlStub(pid: 2_000_000_000, bootoutExitCode: 0),
         )
 
         try await control.bootoutAndWait(timeout: 0.1)
     }
 
-    @Test("A daemon that remains alive makes shutdown fail")
-    func timesOutWhileProcessIsAlive() async {
+    @Test
+    func `A daemon that remains alive makes shutdown fail`() async {
         let control = LaunchAgentControl(
             paths: SignalLightDaemonPaths(home: URL(fileURLWithPath: "/tmp")),
             processRunner: LaunchctlStub(
                 pid: Int(ProcessInfo.processInfo.processIdentifier),
-                bootoutExitCode: 0
-            )
+                bootoutExitCode: 0,
+            ),
         )
 
         do {
@@ -60,11 +59,11 @@ struct LaunchAgentControlTests {
         }
     }
 
-    @Test("A failed bootout is reported")
-    func reportsBootoutFailure() async {
+    @Test
+    func `A failed bootout is reported`() async {
         let control = LaunchAgentControl(
             paths: SignalLightDaemonPaths(home: URL(fileURLWithPath: "/tmp")),
-            processRunner: LaunchctlStub(pid: 2_000_000_000, bootoutExitCode: 1)
+            processRunner: LaunchctlStub(pid: 2_000_000_000, bootoutExitCode: 1),
         )
 
         do {
@@ -77,8 +76,8 @@ struct LaunchAgentControlTests {
         }
     }
 
-    @Test("A bootout timeout restores a job that launchd already unloaded")
-    func restoresJobAfterBootoutTimeout() async throws {
+    @Test
+    func `A bootout timeout restores a job that launchd already unloaded`() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-pause-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -95,7 +94,7 @@ struct LaunchAgentControlTests {
             try await DaemonPause.run(
                 terminal: Terminal(colorMode: .never, quiet: true, environment: [:]),
                 control: control,
-                shutdownTimeout: 0.01
+                shutdownTimeout: 0.01,
             ) {
                 bodyRan = true
             }

@@ -4,7 +4,7 @@ enum HookConfigurationBackup {
     static func createCopy(
         from source: URL,
         fileManager: FileManager = .default,
-        at date: Date = .now
+        at date: Date = .now,
     ) throws -> URL? {
         guard fileManager.fileExists(atPath: source.path) else { return nil }
 
@@ -20,7 +20,7 @@ enum HookConfigurationBackup {
     private static func removePreviousBackups(
         for source: URL,
         keeping destination: URL,
-        fileManager: FileManager
+        fileManager: FileManager,
     ) throws {
         let directory = source.deletingLastPathComponent()
         let prefix = "\(source.lastPathComponent).backup."
@@ -28,7 +28,7 @@ enum HookConfigurationBackup {
         let matcher = try NSRegularExpression(pattern: backupPattern)
         let candidates = try fileManager.contentsOfDirectory(
             at: directory,
-            includingPropertiesForKeys: [.isRegularFileKey]
+            includingPropertiesForKeys: [.isRegularFileKey],
         )
 
         for candidate in candidates where candidate.lastPathComponent != destination.lastPathComponent {

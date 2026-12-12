@@ -18,7 +18,7 @@ struct Upgrade: AsyncParsableCommand {
 
         要更新到新代码：先把仓库更新到你要的版本（有远端就 git pull），
         再运行 make install。
-        """
+        """,
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -82,8 +82,12 @@ struct Upgrade: AsyncParsableCommand {
         }
         let recordedRepo = URL(fileURLWithPath: record.sourceRepo)
         guard let repoRoot = SourceStamp.repoRoot(containing: recordedRepo),
-              let stamp = SourceStamp.compute(repoRoot: repoRoot) else {
-            terminal.out("升级要用源码库：安装时记录的 \(PathText.abbreviated(recordedRepo, relativeTo: paths.home)) 找不到。到仓库里运行 make install。")
+              let stamp = SourceStamp.compute(repoRoot: repoRoot)
+        else {
+            terminal
+                .out(
+                    "升级要用源码库：安装时记录的 \(PathText.abbreviated(recordedRepo, relativeTo: paths.home)) 找不到。到仓库里运行 make install。",
+                )
             return
         }
 
@@ -109,7 +113,7 @@ struct Upgrade: AsyncParsableCommand {
         terminal.progress("\(terminal.emoji(CLIGlyph.upgrade))构建并安装到本机…")
         let exitCode = try SystemProcessRunner().runInheritingStdio(
             SystemBinary.make,
-            arguments: ["-C", repoRoot.path, "install"]
+            arguments: ["-C", repoRoot.path, "install"],
         )
         guard exitCode == 0 else {
             throw CLIError("构建或安装失败（make install 退出码 \(exitCode)）。", exitCode: .software)
@@ -128,7 +132,8 @@ struct Upgrade: AsyncParsableCommand {
     /// Whether the running build is byte-identical to the installed copy.
     private func isSameAsInstalled(paths: SignalLightDaemonPaths) -> Bool {
         guard FileManager.default.fileExists(atPath: paths.binURL.path),
-              let currentExecutable = Bundle.main.executableURL?.resolvingSymlinksInPath() else {
+              let currentExecutable = Bundle.main.executableURL?.resolvingSymlinksInPath()
+        else {
             return false
         }
         return FileManager.default.contentsEqual(atPath: currentExecutable.path, andPath: paths.binURL.path)
@@ -140,7 +145,10 @@ struct Upgrade: AsyncParsableCommand {
     private func printFirstInstallHints(paths: SignalLightDaemonPaths, terminal: Terminal) {
         if !pathContainsSymlinkDir(paths) {
             terminal.out("")
-            terminal.out("\(terminal.emoji(CLIGlyph.warning))\(terminal.warning("~/.local/bin 不在 PATH 里，现在还运行不了 signal-light。"))")
+            terminal
+                .out(
+                    "\(terminal.emoji(CLIGlyph.warning))\(terminal.warning("~/.local/bin 不在 PATH 里，现在还运行不了 signal-light。"))",
+                )
             terminal.out("    \(shellPathHint())")
         }
 

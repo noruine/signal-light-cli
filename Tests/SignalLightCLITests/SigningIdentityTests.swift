@@ -1,47 +1,55 @@
 import Foundation
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("Signing identity ownership")
 struct SigningIdentityTests {
     private let fingerprint = String(repeating: "A1", count: 32)
 
-    @Test("A missing certificate never deletes a same-name identity")
-    func missingCertificateIsNotAuthorityToDelete() throws {
+    @Test
+    func `A missing certificate never deletes a same-name identity`() throws {
         let store = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: store) }
         let runner = RecordingProcessRunner(fingerprintOutput: fingerprintOutput)
 
-        let removal = SigningIdentity.removeIdentity(storeDirectory: store, keychain: store.appendingPathComponent("login"), processRunner: runner)
+        let removal = SigningIdentity.removeIdentity(
+            storeDirectory: store,
+            keychain: store.appendingPathComponent("login"),
+            processRunner: runner,
+        )
 
         #expect(!removal.trustRemoved)
         #expect(!removal.identityRemoved)
         #expect(runner.calls.isEmpty)
     }
 
-    @Test("A certificate symlink cannot authorize keychain deletion")
-    func certificateSymlinkIsNotTrustedAsOwned() throws {
+    @Test
+    func `A certificate symlink cannot authorize keychain deletion`() throws {
         let store = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: store) }
-        let externalCertificate = store.deletingLastPathComponent().appendingPathComponent("foreign-\(UUID().uuidString).pem")
+        let externalCertificate = store.deletingLastPathComponent()
+            .appendingPathComponent("foreign-\(UUID().uuidString).pem")
         defer { try? FileManager.default.removeItem(at: externalCertificate) }
         try Data("foreign certificate".utf8).write(to: externalCertificate)
         try FileManager.default.createSymbolicLink(
             at: store.appendingPathComponent("cert.pem"),
-            withDestinationURL: externalCertificate
+            withDestinationURL: externalCertificate,
         )
         let runner = RecordingProcessRunner(fingerprintOutput: fingerprintOutput)
 
-        let removal = SigningIdentity.removeIdentity(storeDirectory: store, keychain: store.appendingPathComponent("login"), processRunner: runner)
+        let removal = SigningIdentity.removeIdentity(
+            storeDirectory: store,
+            keychain: store.appendingPathComponent("login"),
+            processRunner: runner,
+        )
 
         #expect(!removal.trustRemoved)
         #expect(!removal.identityRemoved)
         #expect(runner.calls.isEmpty)
     }
 
-    @Test("Removal targets the certificate fingerprint from the owned file")
-    func removalUsesCertificateFingerprint() throws {
+    @Test
+    func `Removal targets the certificate fingerprint from the owned file`() throws {
         let store = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: store) }
         try Data("owned certificate".utf8).write(to: store.appendingPathComponent("cert.pem"))

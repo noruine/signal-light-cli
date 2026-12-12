@@ -29,7 +29,7 @@ public struct SignalLightSettings: Codable, Sendable, Equatable {
         SignalLightSettings(
             effects: Dictionary(uniqueKeysWithValues: SignalLightBucket.allCases.map { ($0, .defaultEffect(for: $0)) }),
             brightness: 100,
-            enabled: true
+            enabled: true,
         )
     }
 
@@ -72,7 +72,8 @@ public enum SignalLightSettingsStore {
         for (bucket, effect) in settings.effects {
             guard !effect.colors.isEmpty,
                   effect.intervalMs >= 0,
-                  effect.type == .solid || effect.intervalMs > 0 else {
+                  effect.type == .solid || effect.intervalMs > 0
+            else {
                 throw SignalLightSettingsError.invalidEffect(bucket)
             }
         }

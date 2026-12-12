@@ -15,9 +15,9 @@ public final class RestrainedLog: @unchecked Sendable {
     private let url: URL
     private let maxBytes: Int
     private let queue = DispatchQueue(label: "app.signal-light.log")
-    // Local wall-clock time, not UTC: this log is read by the person sitting
-    // in front of the light, and "the timestamp is 8 hours off" is exactly
-    // the kind of confusion a diagnostics log must not introduce.
+    /// Local wall-clock time, not UTC: this log is read by the person sitting
+    /// in front of the light, and "the timestamp is 8 hours off" is exactly
+    /// the kind of confusion a diagnostics log must not introduce.
     private let formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -38,7 +38,10 @@ public final class RestrainedLog: @unchecked Sendable {
     /// otherwise a previous run's tail would be mixed with this one's.
     public func startFresh() {
         queue.sync {
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true,
+            )
             FileManager.default.createFile(atPath: url.path, contents: nil)
         }
     }

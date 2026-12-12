@@ -23,7 +23,7 @@ public actor SessionRegistry {
             source: HookEvent.Source,
             sessionID: String,
             phase: Phase,
-            lastEventAt: Date? = nil
+            lastEventAt: Date? = nil,
         ) {
             self.source = source
             self.sessionID = sessionID
@@ -61,7 +61,7 @@ public actor SessionRegistry {
     public init(
         restoring statuses: [SessionStatus] = [],
         fallbackLastEventAt: Date? = nil,
-        now: @escaping @Sendable () -> Date = { .now }
+        now: @escaping @Sendable () -> Date = { .now },
     ) {
         let restorationTime = now()
         let cutoff = restorationTime.addingTimeInterval(-Self.idleLifetime)
@@ -69,7 +69,8 @@ public actor SessionRegistry {
             let updatedAt = status.lastEventAt ?? fallbackLastEventAt ?? .distantPast
             guard !status.sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   updatedAt >= cutoff,
-                  updatedAt <= restorationTime else {
+                  updatedAt <= restorationTime
+            else {
                 return nil
             }
             let phase = Self.restoredPhase(for: status)
@@ -77,7 +78,7 @@ public actor SessionRegistry {
                 source: status.source,
                 sessionID: status.sessionID,
                 phase: phase,
-                updatedAt: updatedAt
+                updatedAt: updatedAt,
             )
             return (Self.key(for: status.source, sessionID: status.sessionID), session)
         }, uniquingKeysWith: { _, latest in latest })
@@ -89,7 +90,7 @@ public actor SessionRegistry {
     public func apply(
         _ event: HookEvent,
         at timestamp: Date? = nil,
-        onStateChange: (@Sendable (Summary) -> Void)? = nil
+        onStateChange: (@Sendable (Summary) -> Void)? = nil,
     ) -> SignalLightBucket {
         let timestamp = timestamp ?? now()
         guard event.version == HookEvent.currentVersion else {
@@ -108,7 +109,7 @@ public actor SessionRegistry {
                 source: event.source,
                 sessionID: event.sessionID,
                 phase: .idle,
-                updatedAt: timestamp
+                updatedAt: timestamp,
             )
 
         case .stop, .stopFailure, .interrupt:
@@ -174,21 +175,20 @@ public actor SessionRegistry {
                 source: session.source,
                 sessionID: session.sessionID,
                 phase: isLive(session, at: timestamp) ? session.phase : .idle,
-                lastEventAt: session.updatedAt
+                lastEventAt: session.updatedAt,
             )
         }.sorted {
             if $0.source != $1.source { return $0.source.rawValue < $1.source.rawValue }
             return $0.sessionID < $1.sessionID
         }
-        let bucket: SignalLightBucket
-        if statuses.contains(where: { $0.phase == .waitingForApproval }) {
-            bucket = .needsApproval
+        let bucket: SignalLightBucket = if statuses.contains(where: { $0.phase == .waitingForApproval }) {
+            .needsApproval
         } else if statuses.contains(where: { $0.phase == .waitingForAnswer }) {
-            bucket = .needsAnswer
+            .needsAnswer
         } else if statuses.contains(where: { $0.phase == .running }) {
-            bucket = .running
+            .running
         } else {
-            bucket = .idle
+            .idle
         }
         return Summary(bucket: bucket, sessions: statuses)
     }
@@ -219,7 +219,7 @@ public actor SessionRegistry {
         source: HookEvent.Source,
         sessionID: String,
         at timestamp: Date,
-        _ body: (inout Session) -> Void
+        _ body: (inout Session) -> Void,
     ) {
         var session = sessions[key] ?? Session(source: source, sessionID: sessionID, phase: .idle, updatedAt: timestamp)
         body(&session)

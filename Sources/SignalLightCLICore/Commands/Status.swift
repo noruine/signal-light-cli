@@ -85,7 +85,7 @@ struct StatusSnapshot {
             stateIsLive: stateIsLive,
             pairedDeviceName: pairedDeviceName,
             deviceName: deviceName,
-            hookedAgents: hookedAgents
+            hookedAgents: hookedAgents,
         )
     }
 
@@ -98,7 +98,7 @@ struct StatusSnapshot {
         let stateIsLive = Self.isStateLive(
             state,
             jobInfo: refreshedJobInfo,
-            processIsAlive: { $0 == livePID }
+            processIsAlive: { $0 == livePID },
         )
         let deviceName = stateIsLive ? (state?.deviceName ?? pairedDeviceName) : pairedDeviceName
 
@@ -111,7 +111,7 @@ struct StatusSnapshot {
             stateIsLive: stateIsLive,
             pairedDeviceName: pairedDeviceName,
             deviceName: deviceName,
-            hookedAgents: hookedAgents
+            hookedAgents: hookedAgents,
         )
     }
 
@@ -121,7 +121,7 @@ struct StatusSnapshot {
     static func isStateLive(
         _ state: SignalLightDaemonState?,
         jobInfo: LaunchAgentControl.JobInfo,
-        processIsAlive: (Int) -> Bool
+        processIsAlive: (Int) -> Bool,
     ) -> Bool {
         guard let state else { return false }
         guard let pid = state.pid else { return jobInfo.isLoaded }
@@ -143,7 +143,7 @@ struct StatusSnapshot {
 
     func humanReadableLines(
         terminal: Terminal,
-        includeHeading: Bool
+        includeHeading: Bool,
     ) -> [String] {
         var lines: [String] = []
         // Inside the menu the breadcrumb already names the screen; only a
@@ -325,10 +325,10 @@ struct StatusSnapshot {
             currentBucket: stateIsLive ? state?.currentBucket : nil,
             stateLive: stateIsLive,
             stateUpdatedAt: liveStateUpdatedAt.map { ISO8601DateFormatter().string(from: $0) },
-            logPath: paths.logURL.path
+            logPath: paths.logURL.path,
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        print(String(data: try encoder.encode(output), encoding: .utf8) ?? "{}")
+        try print(String(data: encoder.encode(output), encoding: .utf8) ?? "{}")
     }
 }

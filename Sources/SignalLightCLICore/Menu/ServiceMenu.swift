@@ -43,16 +43,19 @@ enum ServiceMenu {
                     // it here would read as the action's outcome instead of
                     // what selecting it does.
                     let autostartOn = snapshot.runAtLoad == true
-                    items.append(MenuChoice("\(terminal.emoji(CLIGlyph.autostart))\(autostartOn ? "关闭" : "开启")开机自启", crumb: "\(autostartOn ? "关闭" : "开启")开机自启") {
+                    items.append(MenuChoice(
+                        "\(terminal.emoji(CLIGlyph.autostart))\(autostartOn ? "关闭" : "开启")开机自启",
+                        crumb: "\(autostartOn ? "关闭" : "开启")开机自启",
+                    ) {
                         await MenuCommandRunner.run(
                             ["service", "autostart", autostartOn ? "disable" : "enable"],
-                            terminal: terminal
+                            terminal: terminal,
                         )
                     })
                 }
 
                 return items
-            }
+            },
         )
     }
 }

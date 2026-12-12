@@ -34,7 +34,7 @@ enum SourceStamp {
         let sources = repoRoot.appendingPathComponent("Sources", isDirectory: true)
         guard let enumerator = fileManager.enumerator(
             at: sources,
-            includingPropertiesForKeys: [.isRegularFileKey]
+            includingPropertiesForKeys: [.isRegularFileKey],
         ) else {
             return nil
         }

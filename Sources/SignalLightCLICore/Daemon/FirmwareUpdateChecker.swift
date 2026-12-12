@@ -42,11 +42,15 @@ struct FirmwareUpdateChecker {
     private static let maxAttempts = 3
 
     private static func manifestURL(hardware: String) -> URL {
-        URL(string: "https://raw.githubusercontent.com/itdragons/open-vibe-island/wg/signal-light/\(hardware)/firmware/version.json")!
+        URL(
+            string: "https://raw.githubusercontent.com/itdragons/open-vibe-island/wg/signal-light/\(hardware)/firmware/version.json",
+        )!
     }
 
     private static func binaryURL(hardware: String, binary: String) -> URL {
-        URL(string: "https://cdn.jsdelivr.net/gh/itdragons/open-vibe-island@wg/signal-light/\(hardware)/firmware/\(binary)")!
+        URL(
+            string: "https://cdn.jsdelivr.net/gh/itdragons/open-vibe-island@wg/signal-light/\(hardware)/firmware/\(binary)",
+        )!
     }
 
     private static let fallbackBinaryName = "signal-light.bin"
@@ -94,7 +98,7 @@ struct FirmwareUpdateChecker {
 
     private func fetchWithRetry(url: URL, timeout: TimeInterval) async throws -> Data {
         var lastDetail = "未知错误"
-        for attempt in 1...Self.maxAttempts {
+        for attempt in 1 ... Self.maxAttempts {
             do {
                 var request = URLRequest(url: appendingCacheBuster(to: url))
                 request.timeoutInterval = timeout
@@ -106,7 +110,7 @@ struct FirmwareUpdateChecker {
                     return data
                 }
                 // 404/other 4xx won't be fixed by retrying; fail fast.
-                if !(http.statusCode == 429 || (500...599).contains(http.statusCode)) {
+                if !(http.statusCode == 429 || (500 ... 599).contains(http.statusCode)) {
                     throw FirmwareCheckError.network("HTTP \(http.statusCode)")
                 }
                 lastDetail = "HTTP \(http.statusCode)"

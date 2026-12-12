@@ -1,8 +1,7 @@
 import Foundation
-import Testing
-
-import SignalLightKit
 @testable import SignalLightCLICore
+import SignalLightKit
+import Testing
 
 /// Every screen's fixed chrome is plain text, so it is tested as text: the
 /// one vocabulary, the one separator, one spacing (the `ScreenLayout` every
@@ -12,8 +11,8 @@ struct MenuChromeTests {
     private let plain = Terminal(colorMode: .never, environment: [:])
     private let decorated = Terminal(colorMode: .always, isOutputTTY: true, environment: [:])
 
-    @Test("Key hints keep the one vocabulary")
-    func keyHintWording() {
+    @Test
+    func `Key hints keep the one vocabulary`() {
         #expect(KeyHint.move.text == "↑/↓ 移动")
         #expect(KeyHint.spaceToggle.text == "Space 勾选")
         #expect(KeyHint.enter("确认").text == "Enter 确认")
@@ -23,16 +22,16 @@ struct MenuChromeTests {
         #expect(KeyHint.escape("取消").text == "Esc 取消")
     }
 
-    @Test("The key bar joins with the one separator in the fixed order")
-    func keyBarComposition() {
+    @Test
+    func `The key bar joins with the one separator in the fixed order`() {
         #expect(plain.keyBar([.move, .enter("确认"), .escape("返回")]) == "↑/↓ 移动 · Enter 确认 · Esc 返回")
         #expect(plain.keyBar([.enter("继续")]) == "Enter 继续")
         #expect(plain.keyBar([.move, .spaceToggle, .enter("确认"), .escape("返回")])
             == "↑/↓ 移动 · Space 勾选 · Enter 确认 · Esc 返回")
     }
 
-    @Test("Line editor backspace removes one Unicode character")
-    func lineBufferBackspace() {
+    @Test
+    func `Line editor backspace removes one Unicode character`() {
         var buffer = MenuLineBuffer()
         for byte in "灯名".utf8 {
             buffer.append(byte)
@@ -58,20 +57,20 @@ struct MenuChromeTests {
         #expect(buffer.deleteLastCharacter() == 0)
     }
 
-    @Test("A new step starts on a clean screen")
-    func beginStepClearsTheFrame() {
+    @Test
+    func `A new step starts on a clean screen`() {
         var emitted: [String] = []
         ScreenLayout.beginStep(emit: { emitted.append($0) })
         #expect(emitted == ["\u{1B}[2J\u{1B}[H"])
     }
 
-    @Test("Command pages keep the menu frame during progress")
-    func menuCommandFrame() {
+    @Test
+    func `Command pages keep the menu frame during progress`() {
         let lines = MenuActionScreen.lines(
             terminal: plain,
             trail: ["设备管理", "固件更新"],
             body: ["正在连接信号灯…"],
-            footer: "Esc 取消"
+            footer: "Esc 取消",
         )
 
         #expect(lines == [
@@ -83,15 +82,15 @@ struct MenuChromeTests {
         ])
     }
 
-    @Test("The header's hooks segment names the hooked agents, or 未接入")
-    func hooksSegmentWording() {
+    @Test
+    func `The header's hooks segment names the hooked agents, or 未接入`() {
         #expect(StatusSnapshot.menuHooksDescription(for: []) == "未接入")
         #expect(StatusSnapshot.menuHooksDescription(for: ["Codex"]) == "Codex")
         #expect(StatusSnapshot.menuHooksDescription(for: ["Claude Code", "Codex"]) == "Claude Code + Codex")
     }
 
-    @Test("The interactive header omits session counts")
-    func menuHeaderOmitsSessionCounts() {
+    @Test
+    func `The interactive header omits session counts`() {
         let sessions = [
             SessionRegistry.SessionStatus(source: .codex, sessionID: "working", phase: .running),
             SessionRegistry.SessionStatus(source: .codex, sessionID: "other", phase: .idle),
@@ -107,12 +106,12 @@ struct MenuChromeTests {
                 currentBucket: "running",
                 sessions: sessions,
                 updatedAt: .now,
-                pid: 1
+                pid: 1,
             ),
             stateIsLive: true,
             pairedDeviceName: "blinkenlights",
             deviceName: "blinkenlights",
-            hookedAgents: ["Codex"]
+            hookedAgents: ["Codex"],
         )
 
         #expect(snapshot.menuHeaderLines(terminal: plain) == [
@@ -126,36 +125,36 @@ struct MenuChromeTests {
             .joined().contains("会话"))
     }
 
-    @Test("A status snapshot is live only when launchd owns its PID")
-    func statusSnapshotChecksLaunchAgentPID() {
+    @Test
+    func `A status snapshot is live only when launchd owns its PID`() {
         let state = SignalLightDaemonState(
             ble: .connected,
             deviceName: "blinkenlights",
             currentBucket: "running",
             sessions: [],
             updatedAt: .now,
-            pid: 42
+            pid: 42,
         )
 
         #expect(StatusSnapshot.isStateLive(
             state,
             jobInfo: LaunchAgentControl.JobInfo(isLoaded: true, pid: 42),
-            processIsAlive: { _ in true }
+            processIsAlive: { _ in true },
         ))
         #expect(!StatusSnapshot.isStateLive(
             state,
             jobInfo: LaunchAgentControl.JobInfo(isLoaded: true, pid: 99),
-            processIsAlive: { _ in true }
+            processIsAlive: { _ in true },
         ))
         #expect(!StatusSnapshot.isStateLive(
             state,
             jobInfo: LaunchAgentControl.JobInfo(isLoaded: false, pid: 42),
-            processIsAlive: { _ in true }
+            processIsAlive: { _ in true },
         ))
     }
 
-    @Test("Interactive refresh reloads daemon state without replacing menu metadata")
-    func refreshRuntimeState() throws {
+    @Test
+    func `Interactive refresh reloads daemon state without replacing menu metadata`() throws {
         let home = URL(fileURLWithPath: "/tmp/sl-status-\(UUID().uuidString.prefix(8))", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let paths = SignalLightDaemonPaths(home: home)
@@ -166,7 +165,7 @@ struct MenuChromeTests {
             currentBucket: "idle",
             sessions: [],
             updatedAt: .now,
-            pid: pid
+            pid: pid,
         )
         let updatedState = SignalLightDaemonState(
             ble: .connected,
@@ -176,7 +175,7 @@ struct MenuChromeTests {
                 SessionRegistry.SessionStatus(source: .codex, sessionID: "working", phase: .running),
             ],
             updatedAt: .now,
-            pid: pid
+            pid: pid,
         )
         try SignalLightDaemonStateStore.save(updatedState, to: paths.stateJSONURL)
         let snapshot = StatusSnapshot(
@@ -188,7 +187,7 @@ struct MenuChromeTests {
             stateIsLive: true,
             pairedDeviceName: "blinkenlights",
             deviceName: "blinkenlights",
-            hookedAgents: ["Codex"]
+            hookedAgents: ["Codex"],
         )
 
         let refreshed = snapshot.refreshingRuntimeState()
@@ -199,15 +198,15 @@ struct MenuChromeTests {
         #expect(refreshed.runAtLoad == true)
     }
 
-    @Test("A stale daemon snapshot does not expose its update timestamp")
-    func staleStatusOmitsStateTimestamp() {
+    @Test
+    func `A stale daemon snapshot does not expose its update timestamp`() {
         let state = SignalLightDaemonState(
             ble: .connected,
             deviceName: "blinkenlights",
             currentBucket: "running",
             sessions: [],
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            pid: 42
+            pid: 42,
         )
         let snapshot = StatusSnapshot(
             paths: SignalLightDaemonPaths(home: URL(fileURLWithPath: "/tmp")),
@@ -218,14 +217,14 @@ struct MenuChromeTests {
             stateIsLive: false,
             pairedDeviceName: "blinkenlights",
             deviceName: "blinkenlights",
-            hookedAgents: []
+            hookedAgents: [],
         )
 
         #expect(snapshot.liveStateUpdatedAt == nil)
     }
 
-    @Test("The menu brackets rendering with screen and wheel modes")
-    func menuScreenBufferLifecycle() async {
+    @Test
+    func `The menu brackets rendering with screen and wheel modes`() async {
         var events: [String] = []
 
         let result = await MenuScreenBuffer.withAlternateBuffer(emit: { events.append($0) }) {
@@ -237,8 +236,8 @@ struct MenuChromeTests {
         #expect(events == ["\u{1B}[?1049h\u{1B}[?1007l", "menu", "\u{1B}[?1049l"])
     }
 
-    @Test("The breadcrumb reads root, then the trail")
-    func breadcrumbTrail() {
+    @Test
+    func `The breadcrumb reads root, then the trail`() {
         #expect(plain.menuBreadcrumb() == "信号灯")
         #expect(plain.menuBreadcrumb(["诊断"]) == "信号灯 › 诊断")
         #expect(plain.menuBreadcrumb(["诊断", "查看文件清单"]) == "信号灯 › 诊断 › 查看文件清单")
@@ -246,21 +245,21 @@ struct MenuChromeTests {
         #expect(plain.menuBreadcrumb(["设备管理", "重新扫描并配对"]) == "信号灯 › 设备管理 › 重新扫描并配对")
     }
 
-    @Test("The decorated breadcrumb leads with the light glyph")
-    func breadcrumbDecoration() {
+    @Test
+    func `The decorated breadcrumb leads with the light glyph`() {
         let crumb = decorated.menuBreadcrumb(["诊断"])
         #expect(crumb.hasPrefix("🚦  "))
         #expect(crumb.contains("诊断"))
     }
 
-    @Test("The layout keeps one spacing: breadcrumb, blank, context, blank, body, blank, bar")
-    func layoutSpacing() {
+    @Test
+    func `The layout keeps one spacing: breadcrumb, blank, context, blank, body, blank, bar`() {
         let lines = ScreenLayout.lines(
             terminal: plain,
             trail: ["诊断"],
             context: ["版本 9.9.9"],
             body: ["1. 体检"],
-            bar: plain.keyBar([.move, .enter("确认"), .escape("返回")])
+            bar: plain.keyBar([.move, .enter("确认"), .escape("返回")]),
         )
         #expect(lines == [
             "信号灯 › 诊断",
@@ -273,44 +272,44 @@ struct MenuChromeTests {
         ])
     }
 
-    @Test("A result screen has no info block: breadcrumb, blank, output, blank, bar")
-    func layoutResultScreen() {
+    @Test
+    func `A result screen has no info block: breadcrumb, blank, output, blank, bar`() {
         let lines = ScreenLayout.lines(
             terminal: plain,
             trail: ["诊断", "查看文件清单"],
             context: [],
             body: ["● 存在"],
-            bar: plain.keyBar([.enter("继续")])
+            bar: plain.keyBar([.enter("继续")]),
         )
         #expect(lines == ["信号灯 › 诊断 › 查看文件清单", "", "● 存在", "", "Enter 继续"])
     }
 
-    @Test("A screen continuing another has no breadcrumb of its own")
-    func layoutWithoutBreadcrumb() {
+    @Test
+    func `A screen continuing another has no breadcrumb of its own`() {
         let lines = ScreenLayout.lines(
             terminal: plain,
             trail: nil,
             context: [],
             body: ["继续？  [否]"],
-            bar: plain.keyBar([.enter("确认"), .escape("取消")])
+            bar: plain.keyBar([.enter("确认"), .escape("取消")]),
         )
         #expect(lines == ["继续？  [否]", "", "Enter 确认 · Esc 取消"])
     }
 
-    @Test("A bare CLI picker keeps its info without the menu breadcrumb")
-    func layoutWithoutBreadcrumbWithContext() {
+    @Test
+    func `A bare CLI picker keeps its info without the menu breadcrumb`() {
         let lines = ScreenLayout.lines(
             terminal: plain,
             trail: nil,
             context: ["找到 2 个设备，选择要配对的："],
             body: ["1. 灯 A"],
-            bar: plain.keyBar([.move, .enter("确认"), .escape("取消")])
+            bar: plain.keyBar([.move, .enter("确认"), .escape("取消")]),
         )
         #expect(lines == ["找到 2 个设备，选择要配对的：", "", "1. 灯 A", "", "↑/↓ 移动 · Enter 确认 · Esc 取消"])
     }
 
-    @Test("The confirm frame is question, blank line, key bar")
-    func confirmFrameLayout() {
+    @Test
+    func `The confirm frame is question, blank line, key bar`() {
         let lines = Confirm.frame(plain, question: "继续？", yes: false)
         #expect(lines.count == 3)
         #expect(lines[0].hasPrefix("继续？"))
@@ -320,15 +319,15 @@ struct MenuChromeTests {
         #expect(lines[2] == "↑/↓ 移动 · Enter 确认 · Esc 取消")
     }
 
-    @Test("A confirmation can highlight yes by default")
-    func confirmFrameDefaultsToYes() {
+    @Test
+    func `A confirmation can highlight yes by default`() {
         let lines = Confirm.frame(plain, question: "升级？", yes: true)
         #expect(lines[0].contains("[是]"))
         #expect(lines[0].contains("否"))
     }
 
-    @Test("A picker frame reads breadcrumb, context, body, then the bar")
-    func pickerFrameLayout() {
+    @Test
+    func `A picker frame reads breadcrumb, context, body, then the bar`() {
         var out: [String] = []
         MenuSelector.render(
             items: ["常亮  solid", "呼吸  breathe"],
@@ -337,7 +336,7 @@ struct MenuChromeTests {
             trail: ["灯效设置", "空闲"],
             context: { ["第 1 步：怎么亮"] },
             footerHint: plain.keyBar([.move, .enter("确认"), .escape("取消")]),
-            emit: { out.append($0) }
+            emit: { out.append($0) },
         )
         let text = out.joined()
         #expect(text.contains("信号灯 › 灯效设置 › 空闲"))
@@ -346,7 +345,8 @@ struct MenuChromeTests {
         if let crumb = text.range(of: "信号灯 › 灯效设置 › 空闲"),
            let context = text.range(of: "第 1 步：怎么亮"),
            let firstItem = text.range(of: "1. 常亮"),
-           let bar = text.range(of: "↑/↓ 移动") {
+           let bar = text.range(of: "↑/↓ 移动")
+        {
             #expect(crumb.lowerBound < context.lowerBound)
             #expect(context.lowerBound < firstItem.lowerBound)
             #expect(firstItem.lowerBound < bar.lowerBound)
@@ -355,8 +355,8 @@ struct MenuChromeTests {
         }
     }
 
-    @Test("A checkbox frame reads breadcrumb, body, then the bar")
-    func multiSelectFrameLayout() {
+    @Test
+    func `A checkbox frame reads breadcrumb, body, then the bar`() {
         var out: [String] = []
         MultiSelect.render(
             items: ["Claude Code", "Codex"],
@@ -366,7 +366,7 @@ struct MenuChromeTests {
             trail: ["接入 Agent"],
             context: { [] },
             footerHint: plain.keyBar([.move, .spaceToggle, .enter("确认"), .escape("返回")]),
-            emit: { out.append($0) }
+            emit: { out.append($0) },
         )
         let text = out.joined()
         #expect(text.contains("信号灯 › 接入 Agent"))
@@ -374,8 +374,8 @@ struct MenuChromeTests {
         #expect(text.contains("↑/↓ 移动 · Space 勾选 · Enter 确认 · Esc 返回"))
     }
 
-    @Test("Menu endings tell silent and announced cancels apart")
-    func commandEndings() {
+    @Test
+    func `Menu endings tell silent and announced cancels apart`() {
         #expect(CLIRuntimeContext.consumeCommandEnding() == .completed)
         CLIRuntimeContext.markCommandCancelled(.silentCancel)
         #expect(CLIRuntimeContext.consumeCommandEnding() == .silentCancel)

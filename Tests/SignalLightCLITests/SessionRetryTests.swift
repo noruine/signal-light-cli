@@ -1,14 +1,13 @@
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 /// Which connect failures deserve another attempt: establishment problems
 /// against a just-evicted single-slot device are transient; a bluetooth
 /// state problem or a rejected firmware reply would just repeat.
 @Suite("Session retry policy")
 struct SessionRetryTests {
-    @Test("A session is ready only after control notifications are enabled")
-    func readinessWaitsForNotifications() {
+    @Test
+    func `A session is ready only after control notifications are enabled`() {
         var readiness = BLESessionReadiness()
         #expect(!readiness.isReady)
 
@@ -19,8 +18,8 @@ struct SessionRetryTests {
         #expect(readiness.isReady)
     }
 
-    @Test("Missing required characteristics or notifications keep a session unready")
-    func readinessRequiresAllCapabilities() {
+    @Test
+    func `Missing required characteristics or notifications keep a session unready`() {
         var readiness = BLESessionReadiness()
         readiness.didDiscoverCharacteristics(hasCommand: true, hasControl: false)
         readiness.didEnableControlNotifications(true)
@@ -31,15 +30,15 @@ struct SessionRetryTests {
         #expect(!readiness.isReady)
     }
 
-    @Test("Firmware cancellation recognizes Esc as well as Ctrl-C")
-    func cancellationKeys() {
+    @Test
+    func `Firmware cancellation recognizes Esc as well as Ctrl-C`() {
         #expect(InterruptKey.escape.isCancellation)
         #expect(InterruptKey.ctrlC.isCancellation)
         #expect(!InterruptKey.other.isCancellation)
     }
 
-    @Test("Transient establishment failures retry, state problems do not")
-    func retryableSet() {
+    @Test
+    func `Transient establishment failures retry, state problems do not`() {
         #expect(SignalLightSessionError.connectFailed("busy").isRetryable)
         #expect(SignalLightSessionError.timedOut("连接设备").isRetryable)
         #expect(SignalLightSessionError.notReady.isRetryable)

@@ -8,7 +8,7 @@ struct Audit: AsyncParsableCommand {
         discussion: """
         默认列出所有本工具管辖的文件、目录与 launchd 服务：● 表示存在，○ 表示不存在。
         装机状态下两者都属正常。
-        """
+        """,
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -29,7 +29,11 @@ struct Audit: AsyncParsableCommand {
         }
     }
 
-    private func printHumanReadable(paths: SignalLightDaemonPaths, report: DaemonCleanup.Report, jobInfo: LaunchAgentControl.JobInfo) {
+    private func printHumanReadable(
+        paths: SignalLightDaemonPaths,
+        report: DaemonCleanup.Report,
+        jobInfo: LaunchAgentControl.JobInfo,
+    ) {
         let terminal = globals.makeTerminal()
         let remainingPaths = Set(report.remaining.map(\.path))
         let liveSocketPaths = Set(report.liveSockets.map(\.path))
@@ -130,10 +134,10 @@ struct Audit: AsyncParsableCommand {
             remaining: report.remaining.map(\.path),
             liveSockets: report.liveSockets.map(\.path),
             keptForeign: report.keptForeignEntries.map(\.path),
-            launchdJobLoaded: jobInfo.isLoaded
+            launchdJobLoaded: jobInfo.isLoaded,
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        print(String(data: try encoder.encode(output), encoding: .utf8) ?? "{}")
+        try print(String(data: encoder.encode(output), encoding: .utf8) ?? "{}")
     }
 }

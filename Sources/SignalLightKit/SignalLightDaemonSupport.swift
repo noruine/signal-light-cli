@@ -155,7 +155,18 @@ public struct SignalLightDaemonPaths: Sendable {
     /// gone the now-dangling symlink would stop reporting as "exists" and a
     /// naive sequential cleanup would leave it behind forever.
     public var ownedFiles: [URL] {
-        [pathSymlinkURL, binURL, hooksBinaryURL, deviceJSONURL, stateJSONURL, settingsJSONURL, buildJSONURL, signingCertURL, logURL, launchAgentPlistURL]
+        [
+            pathSymlinkURL,
+            binURL,
+            hooksBinaryURL,
+            deviceJSONURL,
+            stateJSONURL,
+            settingsJSONURL,
+            buildJSONURL,
+            signingCertURL,
+            logURL,
+            launchAgentPlistURL,
+        ]
     }
 
     /// Socket files this CLI writes at runtime, which must only be removed
@@ -211,9 +222,11 @@ public struct SignalLightDaemonPaths: Sendable {
     private func ownsLaunchAgentPlist(_ url: URL, fileManager: FileManager) -> Bool {
         guard (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) == nil,
               let data = try? Data(contentsOf: url),
-              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+              let plist = try? PropertyListSerialization
+                  .propertyList(from: data, options: [], format: nil) as? [String: Any],
               plist["Label"] as? String == Self.launchAgentLabel,
-              let arguments = plist["ProgramArguments"] as? [String] else {
+              let arguments = plist["ProgramArguments"] as? [String]
+        else {
             return false
         }
         return arguments == [binURL.path, "run"]
@@ -290,7 +303,11 @@ public enum SignalLightDeviceStore {
         return try JSONDecoder().decode(SignalLightPairedDevice.self, from: data)
     }
 
-    public static func save(_ device: SignalLightPairedDevice, to url: URL, fileManager: FileManager = .default) throws {
+    public static func save(
+        _ device: SignalLightPairedDevice,
+        to url: URL,
+        fileManager: FileManager = .default,
+    ) throws {
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -330,7 +347,7 @@ public struct SignalLightDaemonState: Codable, Sendable, Equatable {
         currentBucket: String?,
         sessions: [SessionRegistry.SessionStatus]? = nil,
         updatedAt: Date,
-        pid: Int? = nil
+        pid: Int? = nil,
     ) {
         self.ble = ble
         self.deviceName = deviceName
@@ -389,7 +406,7 @@ public enum DaemonCleanup {
             removedDirs: [URL] = [],
             remaining: [URL] = [],
             liveSockets: [URL] = [],
-            keptForeignEntries: [URL] = []
+            keptForeignEntries: [URL] = [],
         ) {
             self.removedFiles = removedFiles
             self.removedDirs = removedDirs
@@ -411,7 +428,7 @@ public enum DaemonCleanup {
     public static func perform(
         paths: SignalLightDaemonPaths,
         fileManager: FileManager = .default,
-        socketIsInactive: (URL) -> Bool
+        socketIsInactive: (URL) -> Bool,
     ) throws -> Report {
         var report = Report()
 
@@ -440,10 +457,9 @@ public enum DaemonCleanup {
         }
 
         for dir in paths.pruneDirsIfEmpty {
-            guard fileManager.fileExists(atPath: dir.path) else {
-                continue
-            }
-            guard let contents = try? fileManager.contentsOfDirectory(atPath: dir.path) else {
+            guard fileManager.fileExists(atPath: dir.path),
+                  let contents = try? fileManager.contentsOfDirectory(atPath: dir.path)
+            else {
                 continue
             }
             // Finder drops `.DS_Store` into any directory the user has ever
@@ -472,7 +488,8 @@ public enum DaemonCleanup {
             !report.remaining.contains($0) && !report.liveSockets.contains($0)
         })
         report.liveSockets.append(contentsOf: auditReport.liveSockets.filter { !report.liveSockets.contains($0) })
-        report.keptForeignEntries.append(contentsOf: auditReport.keptForeignEntries.filter { !report.keptForeignEntries.contains($0) })
+        report.keptForeignEntries
+            .append(contentsOf: auditReport.keptForeignEntries.filter { !report.keptForeignEntries.contains($0) })
 
         return report
     }
@@ -485,7 +502,7 @@ public enum DaemonCleanup {
     public static func audit(
         paths: SignalLightDaemonPaths,
         fileManager: FileManager = .default,
-        socketIsInactive: (URL) -> Bool
+        socketIsInactive: (URL) -> Bool,
     ) -> Report {
         var report = Report()
 

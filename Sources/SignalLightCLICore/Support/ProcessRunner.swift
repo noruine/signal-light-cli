@@ -52,7 +52,7 @@ public struct SystemProcessRunner: ProcessRunning {
         return ProcessResult(
             exitCode: process.terminationStatus,
             stdout: String(data: outCollector.data, encoding: .utf8) ?? "",
-            stderr: String(data: errCollector.data, encoding: .utf8) ?? ""
+            stderr: String(data: errCollector.data, encoding: .utf8) ?? "",
         )
     }
 

@@ -14,10 +14,9 @@ enum CodeSigning {
     }
 
     static func state(of binary: URL, processRunner: ProcessRunning = SystemProcessRunner()) -> State {
-        guard FileManager.default.fileExists(atPath: binary.path) else { return .unavailable }
-        guard let result = try? processRunner.run(
+        guard FileManager.default.fileExists(atPath: binary.path), let result = try? processRunner.run(
             URL(fileURLWithPath: "/usr/bin/codesign"),
-            arguments: ["-dv", binary.path]
+            arguments: ["-dv", binary.path],
         ) else {
             return .unavailable
         }

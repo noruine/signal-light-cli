@@ -37,7 +37,7 @@ public enum HookEventMapper {
             kind: kind,
             sessionID: payload.sessionID,
             isQuestion: kind == .permissionRequest
-                && (payload.toolName == "AskUserQuestion" || payload.hookEventName == .elicitation)
+                && (payload.toolName == "AskUserQuestion" || payload.hookEventName == .elicitation),
         )
     }
 

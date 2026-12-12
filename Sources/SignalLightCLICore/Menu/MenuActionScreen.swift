@@ -4,7 +4,7 @@ import Foundation
 /// Gives command output in the menu the same frame as the menu's own screens.
 final class MenuActionScreen: @unchecked Sendable {
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var active: MenuActionScreen?
+    private nonisolated(unsafe) static var active: MenuActionScreen?
 
     private let terminal: Terminal
     private let trail: [String]
@@ -130,7 +130,7 @@ final class MenuActionScreen: @unchecked Sendable {
             terminal: terminal,
             trail: trail,
             body: body,
-            footer: footer
+            footer: footer,
         ))
     }
 
@@ -138,7 +138,7 @@ final class MenuActionScreen: @unchecked Sendable {
         terminal: Terminal,
         trail: [String],
         body: [String],
-        footer: String
+        footer: String,
     ) -> [String] {
         ScreenLayout.lines(terminal: terminal, trail: trail, context: [], body: body, bar: footer)
     }

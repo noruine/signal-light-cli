@@ -11,7 +11,8 @@ public enum HookSocketClient {
     @discardableResult
     public static func send(_ event: HookEvent, to socketURL: URL, timeout: TimeInterval = 2) -> Bool {
         guard let payload = try? JSONEncoder().encode(event),
-              var address = UnixSocket.address(for: socketURL.path) else {
+              var address = UnixSocket.address(for: socketURL.path)
+        else {
             return false
         }
 
@@ -25,7 +26,7 @@ public enum HookSocketClient {
         let flags = fcntl(fd, F_GETFL, 0)
         _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
 
-        let connected = UnixSocket.withSockaddr(&address, { connect(fd, $0, $1) })
+        let connected = UnixSocket.withSockaddr(&address) { connect(fd, $0, $1) }
         if connected != 0 {
             guard errno == EINPROGRESS else { return false }
             var descriptor = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)

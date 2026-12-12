@@ -21,7 +21,7 @@ public struct CodexHookInstallationStatus: Equatable, Sendable {
         hooksBinaryURL: URL?,
         featureFlagEnabled: Bool,
         managedHooksPresent: Bool,
-        manifest: CodexHookInstallerManifest?
+        manifest: CodexHookInstallerManifest?,
     ) {
         self.codexDirectory = codexDirectory
         self.configURL = configURL
@@ -54,7 +54,8 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         codexDirectory: URL = CodexHookInstallationManager.resolveDirectory(),
         managedHooksBinaryURL: URL = ManagedHooksBinary.defaultURL(),
         fileManager: FileManager = .default,
-        featureKeyProvider: @escaping @Sendable () -> CodexHooksFeatureFlagKey = CodexHookInstaller.preferredCodexHooksFeatureKey
+        featureKeyProvider: @escaping @Sendable () -> CodexHooksFeatureFlagKey = CodexHookInstaller
+            .preferredCodexHooksFeatureKey,
     ) {
         self.codexDirectory = codexDirectory
         // Not standardized — see `ClaudeHookInstallationManager.init` for why
@@ -83,7 +84,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
             hooksBinaryURL: resolvedHooksBinaryURL,
             featureFlagEnabled: CodexHookInstaller.isCodexHooksFeatureEnabled(in: configContents),
             managedHooksPresent: !events.isEmpty,
-            manifest: manifest
+            manifest: manifest,
         )
         status.installedEventNames = events
         return status
@@ -103,7 +104,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let installedHooksBinaryURL = try ManagedHooksBinary.install(
             from: hooksBinaryURL,
             to: managedHooksBinaryURL,
-            fileManager: fileManager
+            fileManager: fileManager,
         )
 
         // Built from the destination we asked for, not from `install`'s
@@ -111,12 +112,12 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let command = CodexHookInstaller.hookCommand(for: managedHooksBinaryURL.path)
         let featureMutation = CodexHookInstaller.enableCodexHooksFeature(
             in: existingConfig,
-            preferredKey: featureKeyProvider()
+            preferredKey: featureKeyProvider(),
         )
         let hooksMutation = try CodexHookInstaller.installHooksJSON(
             existingData: existingHooks,
             hookCommand: command,
-            previousHookCommand: previousManifest?.hookCommand
+            previousHookCommand: previousManifest?.hookCommand,
         )
 
         if featureMutation.changed {
@@ -131,7 +132,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         var manifest = CodexHookInstallerManifest(
             hookCommand: command,
             enabledCodexHooksFeature: featureMutation.featureEnabledByInstaller
-                || previousManifest?.enabledCodexHooksFeature == true
+                || previousManifest?.enabledCodexHooksFeature == true,
         )
         manifest.previouslyDisabled = featureMutation.featureEnabledByInstaller
             ? CodexHookInstaller.hasDisabledFeature(in: existingConfig)
@@ -157,7 +158,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let existingHooks = try readIfPresent(hooksURL)
         let hooksMutation = try CodexHookInstaller.uninstallHooksJSON(
             existingData: existingHooks,
-            managedCommand: resolvedManagedCommand(manifest: manifest)
+            managedCommand: resolvedManagedCommand(manifest: manifest),
         )
 
         if hooksMutation.changed {
@@ -176,7 +177,7 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
             let existingConfig = try readTextIfPresent(configURL) ?? ""
             let featureMutation = CodexHookInstaller.disableCodexHooksFeatureIfManaged(
                 in: existingConfig,
-                restoreDisabled: manifest.previouslyDisabled == true
+                restoreDisabled: manifest.previouslyDisabled == true,
             )
 
             if featureMutation.changed {

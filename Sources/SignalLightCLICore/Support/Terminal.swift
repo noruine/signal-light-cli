@@ -22,7 +22,7 @@ public struct Terminal: Sendable {
         quiet: Bool = false,
         isOutputTTY: Bool = isatty(STDOUT_FILENO) != 0,
         isInputTTY: Bool = isatty(STDIN_FILENO) != 0,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
     ) {
         switch colorMode {
         case .always:

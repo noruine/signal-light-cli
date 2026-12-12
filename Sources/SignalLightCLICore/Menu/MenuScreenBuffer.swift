@@ -3,7 +3,7 @@ import Foundation
 enum MenuScreenBuffer {
     static func withAlternateBuffer<Result>(
         emit: (String) -> Void = { print($0, terminator: "") },
-        operation: () async throws -> Result
+        operation: () async throws -> Result,
     ) async rethrows -> Result {
         emit("\u{1B}[?1049h\u{1B}[?1007l")
         fflush(stdout)

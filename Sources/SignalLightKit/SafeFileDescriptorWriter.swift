@@ -18,7 +18,7 @@ package enum SafeFileDescriptorWriter {
                 let bytesWritten = Darwin.write(
                     fileDescriptor,
                     baseAddress.advanced(by: offset),
-                    buffer.count - offset
+                    buffer.count - offset,
                 )
 
                 if bytesWritten > 0 {

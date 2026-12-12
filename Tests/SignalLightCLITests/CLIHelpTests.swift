@@ -1,11 +1,10 @@
-import Testing
-
 @testable import SignalLightCLICore
+import Testing
 
 @Suite("CLI help")
 struct CLIHelpTests {
-    @Test("Help uses the --help flag and shows only working output options")
-    func helpFlagAndOutputOptions() {
+    @Test
+    func `Help uses the --help flag and shows only working output options`() {
         let help = SignalLightCLIEntry.localizedHelp(arguments: ["service", "start", "--help"])
         #expect(help?.contains("说明：") == true)
         #expect(help?.contains("--color") == true)
@@ -14,8 +13,8 @@ struct CLIHelpTests {
         #expect(help?.contains("--verbose") != true)
     }
 
-    @Test("The legacy help syntax points users to --help")
-    func legacyHelpSyntaxIsRejected() {
+    @Test
+    func `The legacy help syntax points users to --help`() {
         let error = SignalLightCLIEntry.legacyHelpSyntaxError(arguments: ["help", "service", "start"])
         #expect(error?.message == "帮助请使用 --help 查看。")
         #expect(SignalLightCLIEntry.legacyHelpSyntaxError(arguments: ["status"])?.message == nil)

@@ -116,17 +116,17 @@ final class ScanProgress: @unchecked Sendable {
             trail: nil,
             context: [],
             body: [" "],
-            bar: terminal.keyBar([.escape("取消")])
+            bar: terminal.keyBar([.escape("取消")]),
         )
-        let bodyIndex = lines.count - 3  // [.., body, blank, bar]
+        let bodyIndex = lines.count - 3 // [.., body, blank, bar]
         var text = ""
         for line in lines[..<bodyIndex] {
             text += line + "\n"
         }
-        text += "\n"                        // the body line, left for the timer
-        text += lines[bodyIndex + 1] + "\n"  // the blank
-        text += lines[bodyIndex + 2]          // the bar
-        text += "\u{1B}[2A\r"               // back up to the body line
+        text += "\n" // the body line, left for the timer
+        text += lines[bodyIndex + 1] + "\n" // the blank
+        text += lines[bodyIndex + 2] // the bar
+        text += "\u{1B}[2A\r" // back up to the body line
         writeLine(text)
     }
 

@@ -1,13 +1,12 @@
 import Foundation
-import Testing
-
-import SignalLightKit
 @testable import SignalLightCLICore
+import SignalLightKit
+import Testing
 
 @Suite("Installation path ownership")
 struct InstallationTests {
-    @Test("A foreign command at the PATH destination is preserved")
-    func foreignPathCommandIsPreserved() throws {
+    @Test
+    func `A foreign command at the PATH destination is preserved`() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-install-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -20,14 +19,14 @@ struct InstallationTests {
         #expect(throws: CLIError.self) {
             try Installation.linkIntoPath(
                 paths: paths,
-                terminal: Terminal(colorMode: .never, environment: [:])
+                terminal: Terminal(colorMode: .never, environment: [:]),
             )
         }
         #expect(try Data(contentsOf: paths.pathSymlinkURL) == original)
     }
 
-    @Test("A dangling foreign symlink is preserved")
-    func danglingForeignPathLinkIsPreserved() throws {
+    @Test
+    func `A dangling foreign symlink is preserved`() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-install-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -43,8 +42,8 @@ struct InstallationTests {
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: paths.pathSymlinkURL.path) == target.path)
     }
 
-    @Test("Service start rejects a paired device with an invalid UUID")
-    func malformedPairingCannotStartLaunchAgent() throws {
+    @Test
+    func `Service start rejects a paired device with an invalid UUID`() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("signal-light-install-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -54,7 +53,7 @@ struct InstallationTests {
         try Data("binary".utf8).write(to: paths.binURL)
         try SignalLightDeviceStore.save(
             SignalLightPairedDevice(name: "light", identifier: "not-a-uuid"),
-            to: paths.deviceJSONURL
+            to: paths.deviceJSONURL,
         )
 
         do {

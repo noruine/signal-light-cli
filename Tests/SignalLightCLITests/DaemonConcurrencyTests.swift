@@ -1,21 +1,20 @@
 import Dispatch
 import Foundation
-import Testing
-import SignalLightKit
-
 @testable import SignalLightCLICore
+import SignalLightKit
+import Testing
 
 @Suite("Daemon update ordering")
 struct DaemonConcurrencyTests {
-    @Test("A later bucket update cannot overtake a pending light update")
-    func lightCommandsStayInStateOrder() async {
+    @Test
+    func `A later bucket update cannot overtake a pending light update`() async {
         let recorder = BlockingRecorder<DesiredLightState>()
         let controller = LightController(
             settingsURL: URL(fileURLWithPath: "/tmp/signal-light-settings-test.json"),
             log: RestrainedLog(url: URL(fileURLWithPath: "/tmp/signal-light-log-test.log")),
             sendDesiredState: { brightness, effect in
                 recorder.append(DesiredLightState(brightness: brightness, effect: effect))
-            }
+            },
         )
 
         let firstUpdate = Task.detached { controller.applyBucket(.running) }
@@ -43,12 +42,12 @@ struct DaemonConcurrencyTests {
         ])
     }
 
-    @Test("Concurrent daemon snapshots are persisted in update order")
-    func stateSnapshotsStayInUpdateOrder() async {
+    @Test
+    func `Concurrent daemon snapshots are persisted in update order`() async {
         let recorder = BlockingRecorder<SignalLightDaemonState>()
         let writer = DaemonStateWriter(
             paths: SignalLightDaemonPaths(home: URL(fileURLWithPath: "/tmp")),
-            saveState: { recorder.append($0) }
+            saveState: { recorder.append($0) },
         )
         let registry = SessionRegistry()
         _ = await registry.apply(HookEvent(source: .codex, kind: .userPromptSubmit, sessionID: "test"))

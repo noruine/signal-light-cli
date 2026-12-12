@@ -9,7 +9,7 @@ public enum ExecutableInstaller {
     public static func replace(
         from source: URL,
         to destination: URL,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
     ) throws {
         let directory = destination.deletingLastPathComponent()
         let resolvedSource = source.resolvingSymlinksInPath()
@@ -20,7 +20,7 @@ public enum ExecutableInstaller {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
 
         let stagedFile = directory.appendingPathComponent(
-            ".\(destination.lastPathComponent).\(UUID().uuidString).tmp"
+            ".\(destination.lastPathComponent).\(UUID().uuidString).tmp",
         )
         defer { try? fileManager.removeItem(at: stagedFile) }
 

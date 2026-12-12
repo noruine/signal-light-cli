@@ -17,14 +17,14 @@ public enum ManagedHooksBinary {
     public static func install(
         from sourceURL: URL,
         to destinationURL: URL? = nil,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
     ) throws -> URL {
         let resolvedSourceURL = sourceURL.standardizedFileURL
         let resolvedDestinationURL = (destinationURL ?? defaultURL(fileManager: fileManager)).standardizedFileURL
 
         try fileManager.createDirectory(
             at: resolvedDestinationURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
 
         if resolvedSourceURL != resolvedDestinationURL {
@@ -38,7 +38,7 @@ public enum ManagedHooksBinary {
             try ExecutableInstaller.replace(
                 from: resolvedSourceURL,
                 to: resolvedDestinationURL,
-                fileManager: fileManager
+                fileManager: fileManager,
             )
         } else {
             try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: resolvedDestinationURL.path)
@@ -52,7 +52,7 @@ public enum ManagedHooksBinary {
     @discardableResult
     public static func updateIfNeeded(
         from sourceURL: URL,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
     ) throws -> Bool {
         let installedURL = defaultURL(fileManager: fileManager)
         guard fileManager.fileExists(atPath: installedURL.path) else {
@@ -84,7 +84,7 @@ public enum ManagedHooksBinaryError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .destinationIsDirectory(let url):
+        case let .destinationIsDirectory(url):
             "\(url.path) is a directory; refusing to replace it with the hooks helper."
         }
     }
@@ -97,10 +97,11 @@ public enum HooksBinaryLocator {
         fileManager: FileManager = .default,
         currentDirectory: URL? = nil,
         executableDirectory: URL? = nil,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
     ) -> URL? {
         if let explicitPath = environment[SignalLightConfiguration.hooksBinaryEnvironmentKey],
-           fileManager.isExecutableFile(atPath: explicitPath) {
+           fileManager.isExecutableFile(atPath: explicitPath)
+        {
             return URL(fileURLWithPath: explicitPath).standardizedFileURL
         }
 
@@ -110,11 +111,11 @@ public enum HooksBinaryLocator {
             executableDirectory?.appendingPathComponent(Self.binaryName),
             executableDirectory?.deletingLastPathComponent().appendingPathComponent(Self.binaryName),
             executableDirectory?.deletingLastPathComponent().appendingPathComponent("Helpers/\(Self.binaryName)"),
-        ].compactMap { $0 } + ManagedHooksBinary.candidateURLs(fileManager: fileManager) + {
+        ].compactMap(\.self) + ManagedHooksBinary.candidateURLs(fileManager: fileManager) + {
             #if arch(arm64)
-            let archTriple = "arm64-apple-macosx"
+                let archTriple = "arm64-apple-macosx"
             #elseif arch(x86_64)
-            let archTriple = "x86_64-apple-macosx"
+                let archTriple = "x86_64-apple-macosx"
             #endif
             return [
                 currentDirectory.appendingPathComponent(".build/\(archTriple)/release/\(Self.binaryName)"),

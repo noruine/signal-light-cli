@@ -41,24 +41,24 @@ enum MenuPrompt {
             guard read(STDIN_FILENO, &byte, 1) == 1 else { writeStderr("\n"); return nil }
 
             switch byte {
-            case 0x0A, 0x0D:  // Enter
+            case 0x0A, 0x0D: // Enter
                 writeStderr("\n")
                 return buffer.value.trimmingCharacters(in: .whitespaces)
-            case 0x03, 0x04:  // Ctrl-C, Ctrl-D
+            case 0x03, 0x04: // Ctrl-C, Ctrl-D
                 writeStderr("\n")
                 return nil
-            case 0x7F, 0x08:  // Backspace / Delete
+            case 0x7F, 0x08: // Backspace / Delete
                 let columns = buffer.deleteLastCharacter()
                 if columns > 0 {
                     writeStderr(String(repeating: "\u{8} \u{8}", count: columns))
                 }
-            case 0x1B:  // Esc — cancel, unless it's the lead byte of an arrow/CSI sequence
+            case 0x1B: // Esc — cancel, unless it's the lead byte of an arrow/CSI sequence
                 if case .lone = RawMode.classifyEscape() {
                     writeStderr("\n")
                     return nil
                 }
-                // Arrow/other sequence in a text field: ignore (no cursor
-                // movement support), don't cancel.
+            // Arrow/other sequence in a text field: ignore (no cursor
+            // movement support), don't cancel.
             default:
                 // Echo any printable byte (incl. UTF-8 continuation bytes, so
                 // multibyte input still shows) — control bytes are ignored.
@@ -85,7 +85,7 @@ enum MenuPrompt {
         _ question: String,
         default defaultValue: String?,
         note: String? = nil,
-        terminal: Terminal
+        terminal: Terminal,
     ) -> String? {
         let suffix = defaultValue.map { " [\($0)]" } ?? ""
 
@@ -113,7 +113,7 @@ enum MenuPrompt {
             trail: CLIRuntimeContext.menuTrail.isEmpty ? nil : CLIRuntimeContext.menuTrail,
             context: context,
             body: [" "],
-            bar: terminal.keyBar([.enter("确认"), .escape("取消")])
+            bar: terminal.keyBar([.enter("确认"), .escape("取消")]),
         ))
         // The paint leaves the cursor under the key bar; hop onto the edit
         // row and land the `❯` marker — the editor echoes from the cursor.
@@ -132,7 +132,8 @@ enum MenuPrompt {
     static func integer(_ question: String, default defaultValue: Int, terminal: Terminal) -> Int? {
         var note: String?
         while true {
-            guard let raw = text(question, default: String(defaultValue), note: note, terminal: terminal) else { return nil }
+            guard let raw = text(question, default: String(defaultValue), note: note, terminal: terminal)
+            else { return nil }
             if let value = Int(raw) { return value }
             note = "请输入整数。"
         }
@@ -155,7 +156,10 @@ enum MenuPrompt {
     static func pause(_ terminal: Terminal, message: String? = nil) {
         let pageAlreadyHasFooter = MenuActionScreen.finishForPause(terminal: terminal, message: message)
         if !pageAlreadyHasFooter {
-            FileHandle.standardError.write(Data(("\n" + terminal.dimmed(message ?? terminal.keyBar([.enter("继续"), .escape("返回")]))).utf8))
+            FileHandle.standardError.write(Data(("\n" + terminal.dimmed(message ?? terminal.keyBar([
+                .enter("继续"),
+                .escape("返回"),
+            ]))).utf8))
         }
 
         // A key mashed while the action ran must not answer the pause.
@@ -173,14 +177,14 @@ enum MenuPrompt {
         var byte: UInt8 = 0
         while read(STDIN_FILENO, &byte, 1) == 1 {
             switch byte {
-            case 0x0A, 0x0D, 0x03, 0x04:  // Enter, Ctrl-C, Ctrl-D
+            case 0x0A, 0x0D, 0x03, 0x04: // Enter, Ctrl-C, Ctrl-D
                 return
-            case 0x1B:  // Esc — the site-wide "back", answered here too
+            case 0x1B: // Esc — the site-wide "back", answered here too
                 if case .lone = RawMode.classifyEscape() {
                     return
                 }
             default:
-                continue  // discard arrow keys and any other keypress
+                continue // discard arrow keys and any other keypress
             }
         }
     }
@@ -190,10 +194,10 @@ enum MenuPrompt {
 /// characters when Backspace is pressed, even though input arrives by byte.
 struct MenuLineBuffer {
     private static let wideRanges: [ClosedRange<UInt32>] = [
-        0x1100...0x115F, 0x2329...0x232A, 0x2E80...0xA4CF,
-        0xAC00...0xD7A3, 0xF900...0xFAFF, 0xFE10...0xFE19,
-        0xFE30...0xFE6F, 0xFF00...0xFF60, 0xFFE0...0xFFE6,
-        0x1F300...0x1FAFF, 0x20000...0x3FFFD,
+        0x1100 ... 0x115F, 0x2329 ... 0x232A, 0x2E80 ... 0xA4CF,
+        0xAC00 ... 0xD7A3, 0xF900 ... 0xFAFF, 0xFE10 ... 0xFE19,
+        0xFE30 ... 0xFE6F, 0xFF00 ... 0xFF60, 0xFFE0 ... 0xFFE6,
+        0x1F300 ... 0x1FAFF, 0x20000 ... 0x3FFFD,
     ]
 
     private var bytes: [UInt8] = []
@@ -218,7 +222,7 @@ struct MenuLineBuffer {
         bytes = Array(decoded.dropLast().utf8)
         let scalars = Array(character.unicodeScalars)
         if scalars.contains(where: { $0.value == 0x200D }) { return 2 }
-        if scalars.filter({ (0x1F1E6...0x1F1FF).contains($0.value) }).count == 2 { return 2 }
+        if scalars.filter({ (0x1F1E6 ... 0x1F1FF).contains($0.value) }).count == 2 { return 2 }
 
         let width = scalars.map(Self.scalarWidth).max() ?? 0
         let displayWidth = scalars.contains(where: { $0.value == 0xFE0F }) ? max(2, width) : width
@@ -255,7 +259,7 @@ struct MenuChoice {
         crumb: String,
         pausesAfter: Bool = true,
         shouldExitAfter: @escaping () -> Bool = { false },
-        run: @escaping () async -> Void
+        run: @escaping () async -> Void,
     ) {
         self.label = label
         self.crumb = crumb
@@ -279,7 +283,7 @@ enum MenuLoop {
         escapeHint: KeyHint = .escape("返回"),
         refreshInterval: TimeInterval? = nil,
         context: @escaping () -> [String],
-        buildItems: () -> [MenuChoice]
+        buildItems: () -> [MenuChoice],
     ) async {
         while true {
             let items = buildItems()
@@ -290,7 +294,7 @@ enum MenuLoop {
                 rootSuffix: page == nil ? "v\(AppVersion.current())" : nil,
                 context: context,
                 footerHint: terminal.keyBar([.move, .enter("确认"), escapeHint]),
-                refreshInterval: refreshInterval
+                refreshInterval: refreshInterval,
             )
             guard case let .selected(index) = outcome else { return }
 
@@ -334,7 +338,7 @@ enum MenuLoop {
                     try? await Task.sleep(for: .milliseconds(700))
                 case .silentCancel:
                     MenuActionScreen.discard()
-                    break  // the answer to the question was the statement
+                // the answer to the question was the statement
                 case .completed:
                     MenuPrompt.pause(terminal)
                     // The pause was its own boundary too: a second Enter

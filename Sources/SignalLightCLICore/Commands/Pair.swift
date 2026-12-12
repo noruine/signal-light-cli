@@ -4,7 +4,7 @@ import SignalLightKit
 
 struct Pair: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "扫描并配对红绿灯设备。"
+        abstract: "扫描并配对红绿灯设备。",
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -19,7 +19,13 @@ struct Pair: AsyncParsableCommand {
     var first: Bool = false
 
     func run() async throws {
-        try await PairFlow.run(terminal: globals.makeTerminal(), paths: .current(), timeout: timeout, device: device, first: first)
+        try await PairFlow.run(
+            terminal: globals.makeTerminal(),
+            paths: .current(),
+            timeout: timeout,
+            device: device,
+            first: first,
+        )
     }
 }
 
@@ -31,7 +37,7 @@ enum PairFlow {
         paths: SignalLightDaemonPaths,
         timeout: Double,
         device: String?,
-        first: Bool
+        first: Bool,
     ) async throws {
         try validateTimeout(timeout)
         let log = RestrainedLog(url: paths.logURL)
@@ -62,7 +68,7 @@ enum PairFlow {
         case .unauthorized:
             throw CLIError(
                 "蓝牙未授权。请在 系统设置 → 隐私与安全性 → 蓝牙 里允许后重试。",
-                exitCode: .unavailable
+                exitCode: .unavailable,
             )
         case .unsupported:
             throw CLIError("这台电脑没有蓝牙，无法连接信号灯。", exitCode: .unavailable)
@@ -71,11 +77,17 @@ enum PairFlow {
         guard !discovered.isEmpty else {
             throw CLIError(
                 "没有找到信号灯。请确认设备已通电、距离不太远，或延长扫描时间：signal-light pair --timeout 120",
-                exitCode: .unavailable
+                exitCode: .unavailable,
             )
         }
 
-        guard let chosen = try selectDevice(from: discovered, terminal: terminal, device: device, first: first, trail: pickerTrail) else {
+        guard let chosen = try selectDevice(
+            from: discovered,
+            terminal: terminal,
+            device: device,
+            first: first,
+            trail: pickerTrail,
+        ) else {
             CancelNotice.say("已取消配对。", terminal: terminal)
             return
         }
@@ -88,15 +100,17 @@ enum PairFlow {
         // takes effect after a restart — say so, or the light silently keeps
         // driving the old hardware.
         if LaunchAgentControl(paths: paths).jobInfo().isLoaded {
-            terminal.progress(CLIRuntimeContext.isMenuSession
-                ? "    换设备之后要重启服务才生效。"
-                : "    换设备之后要重启服务才生效：signal-light service restart")
+            terminal.progress(
+                CLIRuntimeContext.isMenuSession
+                    ? "    换设备之后要重启服务才生效。"
+                    : "    换设备之后要重启服务才生效：signal-light service restart",
+            )
         } else if !CLIRuntimeContext.isMenuSession {
             // In a guided menu session the menu offers the next step
             // interactively; only the bare-CLI path needs the typed hint.
             terminal.progress(ContextText.choose(
                 cli: "    服务还没启动：运行 signal-light service start",
-                menu: "    服务还没启动。"
+                menu: "    服务还没启动。",
             ))
         }
     }
@@ -116,7 +130,7 @@ enum PairFlow {
         timeout: Double,
         log: RestrainedLog,
         progress: ScanProgress,
-        terminal: Terminal
+        terminal: Terminal,
     ) async throws -> SignalLightBLEDaemon.ScanOutcome {
         let onPhase: @Sendable (SignalLightBLEDaemon.ScanPhase) -> Void = { phase in
             switch phase {
@@ -132,7 +146,7 @@ enum PairFlow {
                     timeout: timeout,
                     log: log,
                     onPhase: onPhase,
-                    completion: { continuation.resume(returning: $0) }
+                    completion: { continuation.resume(returning: $0) },
                 )
             }
         }
@@ -145,7 +159,7 @@ enum PairFlow {
                         timeout: timeout,
                         log: log,
                         onPhase: onPhase,
-                        completion: { continuation.resume(returning: $0) }
+                        completion: { continuation.resume(returning: $0) },
                     )
                     handle.adopt(control)
                 }
@@ -186,7 +200,7 @@ enum PairFlow {
         terminal: Terminal,
         device: String?,
         first: Bool,
-        trail: [String]?
+        trail: [String]?,
     ) throws -> SignalLightBLEDaemon.DiscoveredDevice? {
         if let device {
             let exactMatches = discovered.filter {
@@ -218,7 +232,7 @@ enum PairFlow {
                 let names = discovered.map(\.name).joined(separator: "、")
                 throw CLIError(
                     "扫到 \(discovered.count) 个信号灯：\(names)。请用 --device <名称或 UUID> 指定。",
-                    exitCode: .usage
+                    exitCode: .usage,
                 )
             }
             return only
@@ -239,10 +253,10 @@ enum PairFlow {
             context: {
                 ["找到 \(discovered.count) 个设备，选择要配对的："]
             },
-            footerHint: terminal.keyBar([.move, .enter("确认"), .escape("取消")])
+            footerHint: terminal.keyBar([.move, .enter("确认"), .escape("取消")]),
         )
         guard case let .selected(index) = outcome else {
-            return nil  // backed out of the picker; not an error
+            return nil // backed out of the picker; not an error
         }
         return discovered[index]
     }
@@ -276,13 +290,12 @@ private final class ScanCancelHandle: @unchecked Sendable {
     }
 }
 
-
 /// Forgets the paired light. The service is stopped first: a running daemon
 /// would otherwise keep driving a device the user just walked away from.
 struct Unpair: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "unpair",
-        abstract: "忘掉已配对的红绿灯（会先停下后台服务）。"
+        abstract: "忘掉已配对的红绿灯（会先停下后台服务）。",
     )
 
     @OptionGroup var globals: GlobalOptions

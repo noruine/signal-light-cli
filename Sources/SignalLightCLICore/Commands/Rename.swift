@@ -4,7 +4,7 @@ import SignalLightKit
 
 struct Rename: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "查看或修改信号灯的蓝牙名称（不带参数则只查看）。"
+        abstract: "查看或修改信号灯的蓝牙名称（不带参数则只查看）。",
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -17,7 +17,8 @@ struct Rename: AsyncParsableCommand {
         let paths = SignalLightDaemonPaths.current()
 
         guard let device = try SignalLightStores.loadPairedDevice(from: paths.deviceJSONURL),
-              let deviceID = UUID(uuidString: device.identifier) else {
+              let deviceID = UUID(uuidString: device.identifier)
+        else {
             throw CLIError(ContextText.choose(cli: "还没配对，请运行 signal-light pair。", menu: "还没配对。"), exitCode: .noInput)
         }
 
@@ -53,7 +54,7 @@ struct Rename: AsyncParsableCommand {
         session: SignalLightBLESession,
         deviceID: UUID,
         paths: SignalLightDaemonPaths,
-        terminal: Terminal
+        terminal: Terminal,
     ) async throws {
         terminal.out("新名称：\(newName)")
         if terminal.isInteractive {
@@ -69,7 +70,8 @@ struct Rename: AsyncParsableCommand {
         // notification may or may not arrive before the link drops — treat a
         // timeout as "probably succeeded, device is rebooting" rather than a
         // hard failure, matching the Python tool's behavior.
-        let confirmed = (try? await session.awaitNotification(prefix: nil, timeout: 5))?.lowercased().contains("ok") ?? false
+        let confirmed = await (try? session.awaitNotification(prefix: nil, timeout: 5))?.lowercased()
+            .contains("ok") ?? false
 
         // The CoreBluetooth identifier is stable across a BLE-name change, so
         // the paired device's UUID stays valid; only the display name updates.

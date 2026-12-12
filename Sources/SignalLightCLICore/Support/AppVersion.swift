@@ -12,7 +12,8 @@ enum AppVersion {
     static func sourceVersion(repoRoot: URL) -> String? {
         let url = repoRoot.appendingPathComponent("VERSION")
         guard let data = FileManager.default.contents(atPath: url.path),
-              let text = String(data: data, encoding: .utf8) else {
+              let text = String(data: data, encoding: .utf8)
+        else {
             return nil
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -24,7 +25,8 @@ enum AppVersion {
     static func current() -> String {
         if let executable = Bundle.main.executableURL?.resolvingSymlinksInPath(),
            let repoRoot = SourceStamp.repoRoot(containing: executable.deletingLastPathComponent()),
-           let version = sourceVersion(repoRoot: repoRoot) {
+           let version = sourceVersion(repoRoot: repoRoot)
+        {
             return version
         }
         if let record = BuildRecord.load(paths: .current()) {

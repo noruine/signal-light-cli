@@ -11,7 +11,7 @@ public struct CodexHookInstallerManifest: Equatable, Codable, Sendable {
     public init(
         hookCommand: String,
         enabledCodexHooksFeature: Bool,
-        installedAt: Date = .now
+        installedAt: Date = .now,
     ) {
         self.hookCommand = hookCommand
         self.enabledCodexHooksFeature = enabledCodexHooksFeature
@@ -104,7 +104,7 @@ public enum CodexHookInstaller {
     public static func installHooksJSON(
         existingData: Data?,
         hookCommand: String,
-        previousHookCommand: String? = nil
+        previousHookCommand: String? = nil,
     ) throws -> CodexHookFileMutation {
         var rootObject = try loadRootObject(from: existingData)
         if let hooks = rootObject["hooks"], !(hooks is [String: Any]) {
@@ -123,7 +123,7 @@ public enum CodexHookInstaller {
             let cleanedGroups = HookGroups.removingCommands(
                 from: existingGroups,
                 current: hookCommand,
-                previous: previousHookCommand
+                previous: previousHookCommand,
             )
             if !cleanedGroups.isEmpty || existingGroups.isEmpty {
                 hooksObject[eventName] = cleanedGroups
@@ -136,7 +136,7 @@ public enum CodexHookInstaller {
             }
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
             hooksObject[spec.name] = existingGroups + [
-                managedGroup(matcher: spec.matcher, hookCommand: hookCommand, timeout: spec.timeout)
+                managedGroup(matcher: spec.matcher, hookCommand: hookCommand, timeout: spec.timeout),
             ]
         }
 
@@ -148,17 +148,14 @@ public enum CodexHookInstaller {
 
     public static func uninstallHooksJSON(
         existingData: Data?,
-        managedCommand: String?
+        managedCommand: String?,
     ) throws -> CodexHookFileMutation {
         guard let existingData else {
             return CodexHookFileMutation(contents: nil, changed: false, hasRemainingHooks: false)
         }
 
         var rootObject = try loadRootObject(from: existingData)
-        guard let rawHooks = rootObject["hooks"] else {
-            return CodexHookFileMutation(contents: existingData, changed: false, hasRemainingHooks: true)
-        }
-        guard var hooksObject = rawHooks as? [String: Any] else {
+        guard let rawHooks = rootObject["hooks"], var hooksObject = rawHooks as? [String: Any] else {
             return CodexHookFileMutation(contents: existingData, changed: false, hasRemainingHooks: true)
         }
         var mutated = false
@@ -167,8 +164,10 @@ public enum CodexHookInstaller {
         // currently writes: installs from older versions may have left
         // managed hooks under events the minimal set no longer uses.
         for eventName in Array(hooksObject.keys) {
-            guard let existingGroups = hooksObject[eventName] as? [Any] else { continue }
-            guard HookGroups.containsCommand(managedCommand, in: existingGroups) else { continue }
+            guard let existingGroups = hooksObject[eventName] as? [Any], HookGroups.containsCommand(
+                managedCommand,
+                in: existingGroups,
+            ) else { continue }
             mutated = true
             let cleanedGroups = HookGroups.removingCommands(from: existingGroups, current: managedCommand)
             if cleanedGroups.isEmpty {
@@ -201,7 +200,7 @@ public enum CodexHookInstaller {
     /// Enables the current Codex hooks feature flag and migrates the legacy flag when present.
     public static func enableCodexHooksFeature(
         in contents: String,
-        preferredKey: CodexHooksFeatureFlagKey = .current
+        preferredKey: CodexHooksFeatureFlagKey = .current,
     ) -> CodexFeatureMutation {
         var lines = contents.components(separatedBy: "\n")
         let featureKey = preferredKey.rawValue
@@ -215,7 +214,7 @@ public enum CodexHookInstaller {
                 return CodexFeatureMutation(
                     contents: updatedContents,
                     changed: updatedContents != contents,
-                    featureEnabledByInstaller: false
+                    featureEnabledByInstaller: false,
                 )
             }
 
@@ -224,7 +223,7 @@ public enum CodexHookInstaller {
             return CodexFeatureMutation(
                 contents: lines.joined(separator: "\n"),
                 changed: true,
-                featureEnabledByInstaller: !alternateWasEnabled
+                featureEnabledByInstaller: !alternateWasEnabled,
             )
         }
 
@@ -234,7 +233,7 @@ public enum CodexHookInstaller {
             return CodexFeatureMutation(
                 contents: lines.joined(separator: "\n"),
                 changed: true,
-                featureEnabledByInstaller: !legacyWasEnabled
+                featureEnabledByInstaller: !legacyWasEnabled,
             )
         }
 
@@ -244,7 +243,7 @@ public enum CodexHookInstaller {
             return CodexFeatureMutation(
                 contents: lines.joined(separator: "\n"),
                 changed: true,
-                featureEnabledByInstaller: true
+                featureEnabledByInstaller: true,
             )
         }
 
@@ -257,7 +256,7 @@ public enum CodexHookInstaller {
         return CodexFeatureMutation(
             contents: lines.joined(separator: "\n"),
             changed: true,
-            featureEnabledByInstaller: true
+            featureEnabledByInstaller: true,
         )
     }
 
@@ -277,7 +276,7 @@ public enum CodexHookInstaller {
     /// Removes hook feature flags that were previously enabled by the managed installer.
     public static func disableCodexHooksFeatureIfManaged(
         in contents: String,
-        restoreDisabled: Bool = false
+        restoreDisabled: Bool = false,
     ) -> CodexFeatureMutation {
         var lines = contents.components(separatedBy: "\n")
         guard !lines.contains(where: { line in
@@ -290,7 +289,8 @@ public enum CodexHookInstaller {
         var removedFeatureFlag = false
         for key in [currentFeatureKey, legacyFeatureKey] {
             if featureValue(for: key, lines: lines) == true,
-               let index = lineIndex(ofKey: key, inSection: "features", lines: lines) {
+               let index = lineIndex(ofKey: key, inSection: "features", lines: lines)
+            {
                 if restoreDisabled {
                     lines[index] = setFeatureValue(false, in: lines[index])
                 } else {
@@ -304,7 +304,7 @@ public enum CodexHookInstaller {
         }
 
         let updatedRange = sectionRange(named: "features", lines: lines) ?? featuresRange
-        let remainingFeatureLines = lines[updatedRange.lowerBound + 1..<updatedRange.upperBound]
+        let remainingFeatureLines = lines[updatedRange.lowerBound + 1 ..< updatedRange.upperBound]
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
 
@@ -319,7 +319,7 @@ public enum CodexHookInstaller {
         return CodexFeatureMutation(
             contents: lines.joined(separator: "\n"),
             changed: true,
-            featureEnabledByInstaller: false
+            featureEnabledByInstaller: false,
         )
     }
 
@@ -333,12 +333,14 @@ public enum CodexHookInstaller {
     /// Detects the Codex hook feature flag supported by the installed CLI.
     public static func preferredCodexHooksFeatureKey() -> CodexHooksFeatureFlagKey {
         if let featureKey = commandOutput(arguments: ["features", "list"])
-            .flatMap(preferredCodexHooksFeatureKey(fromFeatureList:)) {
+            .flatMap(preferredCodexHooksFeatureKey(fromFeatureList:))
+        {
             return featureKey
         }
 
         if let featureKey = commandOutput(arguments: ["--version"])
-            .flatMap(preferredCodexHooksFeatureKey(fromVersionOutput:)) {
+            .flatMap(preferredCodexHooksFeatureKey(fromVersionOutput:))
+        {
             return featureKey
         }
 
@@ -355,7 +357,8 @@ public enum CodexHookInstaller {
         // typed error rather than as `JSONSerialization`'s Cocoa error, which
         // the caller would otherwise show verbatim.
         guard let object = try? JSONSerialization.jsonObject(with: data),
-              let rootObject = object as? [String: Any] else {
+              let rootObject = object as? [String: Any]
+        else {
             throw CodexHookInstallerError.invalidHooksJSON
         }
 
@@ -399,7 +402,7 @@ public enum CodexHookInstaller {
         }
 
         var endIndex = lines.count
-        for index in (headerIndex + 1)..<lines.count {
+        for index in (headerIndex + 1) ..< lines.count {
             let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("["), trimmed.contains("]") {
                 endIndex = index
@@ -407,7 +410,7 @@ public enum CodexHookInstaller {
             }
         }
 
-        return headerIndex..<endIndex
+        return headerIndex ..< endIndex
     }
 
     private static func lineIndex(ofKey key: String, inSection section: String, lines: [String]) -> Int? {
@@ -415,7 +418,7 @@ public enum CodexHookInstaller {
             return nil
         }
 
-        for index in (range.lowerBound + 1)..<range.upperBound {
+        for index in (range.lowerBound + 1) ..< range.upperBound {
             if featureAssignment(in: lines[index])?.key == key {
                 return index
             }
@@ -433,11 +436,9 @@ public enum CodexHookInstaller {
 
     /// Reads a boolean value from a feature flag line in the `[features]` section.
     private static func featureValue(for key: String, lines: [String]) -> Bool? {
-        guard let index = lineIndex(ofKey: key, inSection: "features", lines: lines) else {
-            return nil
-        }
-
-        guard let assignment = featureAssignment(in: lines[index]) else {
+        guard let index = lineIndex(ofKey: key, inSection: "features", lines: lines),
+              let assignment = featureAssignment(in: lines[index])
+        else {
             return nil
         }
 
@@ -504,7 +505,7 @@ public enum CodexHookInstaller {
         for command in codexCommandCandidates() {
             if let output = runCommand(
                 executableURL: command.executableURL,
-                arguments: command.prefixArguments + arguments
+                arguments: command.prefixArguments + arguments,
             ) {
                 return output
             }

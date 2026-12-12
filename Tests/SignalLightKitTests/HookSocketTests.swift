@@ -1,13 +1,12 @@
 import Darwin
 import Foundation
-import Testing
-
 @testable import SignalLightKit
+import Testing
 
 @Suite("Hook socket")
 struct HookSocketTests {
-    @Test("Socket descriptors disable SIGPIPE before writes")
-    func socketWritesCannotRaiseSIGPIPE() throws {
+    @Test
+    func `Socket descriptors disable SIGPIPE before writes`() {
         var descriptors: [Int32] = [-1, -1]
         let result = descriptors.withUnsafeMutableBufferPointer {
             socketpair(AF_UNIX, SOCK_STREAM, 0, $0.baseAddress)
@@ -27,14 +26,14 @@ struct HookSocketTests {
             SOL_SOCKET,
             SO_NOSIGPIPE,
             &enabled,
-            &size
+            &size,
         )
         #expect(optionResult == 0)
         #expect(enabled == 1)
     }
 
-    @Test("An event reaches the registry over the socket and is acknowledged")
-    func roundTrip() async throws {
+    @Test
+    func `An event reaches the registry over the socket and is acknowledged`() async throws {
         try await withSocketPath { socketURL in
             let registry = SessionRegistry()
             let listener = HookListener(socketURL: socketURL, registry: registry) { _ in }
@@ -43,7 +42,7 @@ struct HookSocketTests {
 
             let sent = HookSocketClient.send(
                 HookEvent(source: .claude, kind: .userPromptSubmit, sessionID: "s1"),
-                to: socketURL
+                to: socketURL,
             )
 
             #expect(sent)
@@ -51,19 +50,19 @@ struct HookSocketTests {
         }
     }
 
-    @Test("A missing daemon is a silent, bounded failure")
-    func missingDaemon() {
+    @Test
+    func `A missing daemon is a silent, bounded failure`() {
         let missing = URL(filePath: "/tmp/signal-light-absent-\(UUID().uuidString).sock")
         let sent = HookSocketClient.send(
             HookEvent(source: .codex, kind: .stop, sessionID: "s1"),
             to: missing,
-            timeout: 1
+            timeout: 1,
         )
         #expect(sent == false)
     }
 
-    @Test("Garbage on the socket never reaches the registry")
-    func garbageIsIgnored() async throws {
+    @Test
+    func `Garbage on the socket never reaches the registry`() async throws {
         try await withSocketPath { socketURL in
             let registry = SessionRegistry()
             let listener = HookListener(socketURL: socketURL, registry: registry) { _ in }
@@ -75,8 +74,8 @@ struct HookSocketTests {
         }
     }
 
-    @Test("A regular file at the socket path is preserved")
-    func regularFileAtSocketPathIsPreserved() async throws {
+    @Test
+    func `A regular file at the socket path is preserved`() async throws {
         try await withSocketPath { socketURL in
             let original = Data("owned by another process".utf8)
             try original.write(to: socketURL)
@@ -94,8 +93,8 @@ struct HookSocketTests {
         }
     }
 
-    @Test("A second listener cannot unlink an active socket")
-    func activeSocketIsPreserved() async throws {
+    @Test
+    func `A second listener cannot unlink an active socket`() async throws {
         try await withSocketPath { socketURL in
             let registry = SessionRegistry()
             let listener = HookListener(socketURL: socketURL, registry: registry) { _ in }
@@ -114,15 +113,15 @@ struct HookSocketTests {
 
             let sent = HookSocketClient.send(
                 HookEvent(source: .claude, kind: .userPromptSubmit, sessionID: "still-listening"),
-                to: socketURL
+                to: socketURL,
             )
             #expect(sent)
             #expect(await registry.bucket() == .running)
         }
     }
 
-    @Test("A stale socket file is replaced on restart")
-    func staleSocketIsReplaced() async throws {
+    @Test
+    func `A stale socket file is replaced on restart`() async throws {
         try await withSocketPath { socketURL in
             var address = try #require(UnixSocket.address(for: socketURL.path))
             var descriptor = socket(AF_UNIX, SOCK_STREAM, 0)

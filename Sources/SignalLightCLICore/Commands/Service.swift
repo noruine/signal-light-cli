@@ -11,7 +11,7 @@ import SignalLightKit
 struct Service: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "控制红绿灯后台服务：启动 / 停止 / 重启 / 开机自启。",
-        subcommands: [Start.self, Stop.self, Restart.self, Autostart.self]
+        subcommands: [Start.self, Stop.self, Restart.self, Autostart.self],
     )
 
     /// The preconditions every entry point that hands the job to launchd must
@@ -45,7 +45,7 @@ struct Service: AsyncParsableCommand {
     struct Start: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "start",
-            abstract: "启动红绿灯后台服务（首次会自动登记 launchd 服务）。"
+            abstract: "启动红绿灯后台服务（首次会自动登记 launchd 服务）。",
         )
 
         @OptionGroup var globals: GlobalOptions
@@ -59,7 +59,10 @@ struct Service: AsyncParsableCommand {
 
             let jobInfo = control.jobInfo()
             if jobInfo.pid != nil {
-                terminal.out("\(terminal.emoji(CLIGlyph.success))\(terminal.success("服务已在运行。"))想重启：signal-light service restart")
+                terminal
+                    .out(
+                        "\(terminal.emoji(CLIGlyph.success))\(terminal.success("服务已在运行。"))想重启：signal-light service restart",
+                    )
                 return
             }
 
@@ -131,13 +134,13 @@ struct Service: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "autostart",
             abstract: "开关开机自启（不用先停服务）。",
-            subcommands: [Enable.self, Disable.self, Status.self]
+            subcommands: [Enable.self, Disable.self, Status.self],
         )
 
         struct Enable: AsyncParsableCommand {
             static let configuration = CommandConfiguration(
                 commandName: "enable",
-                abstract: "开启开机自启（下次登录生效）。"
+                abstract: "开启开机自启（下次登录生效）。",
             )
 
             @OptionGroup var globals: GlobalOptions
@@ -154,7 +157,7 @@ struct Service: AsyncParsableCommand {
         struct Disable: AsyncParsableCommand {
             static let configuration = CommandConfiguration(
                 commandName: "disable",
-                abstract: "关掉开机自启（不会立即停掉服务）。"
+                abstract: "关掉开机自启（不会立即停掉服务）。",
             )
 
             @OptionGroup var globals: GlobalOptions

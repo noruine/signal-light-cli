@@ -1,19 +1,18 @@
 import Foundation
-import Testing
-
 import SignalLightKit
+import Testing
 
 @Suite("Executable installation")
 struct ExecutableInstallerTests {
-    @Test("A failed copy preserves the installed executable")
-    func failedCopyPreservesDestination() throws {
+    @Test
+    func `A failed copy preserves the installed executable`() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
 
         let destination = root.appendingPathComponent("bin/signal-light")
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let original = Data("installed executable".utf8)
         try original.write(to: destination)
@@ -21,18 +20,18 @@ struct ExecutableInstallerTests {
         #expect(throws: (any Error).self) {
             try ExecutableInstaller.replace(
                 from: root.appendingPathComponent("missing-source"),
-                to: destination
+                to: destination,
             )
         }
 
         #expect(try Data(contentsOf: destination) == original)
         #expect(try FileManager.default.contentsOfDirectory(
-            atPath: destination.deletingLastPathComponent().path
+            atPath: destination.deletingLastPathComponent().path,
         ) == ["signal-light"])
     }
 
-    @Test("A staged copy replaces the executable and sets its mode")
-    func stagedCopyReplacesDestination() throws {
+    @Test
+    func `A staged copy replaces the executable and sets its mode`() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -41,7 +40,7 @@ struct ExecutableInstallerTests {
         try Data("new executable".utf8).write(to: source)
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         try Data("old executable".utf8).write(to: destination)
 
@@ -51,12 +50,12 @@ struct ExecutableInstallerTests {
         let attributes = try FileManager.default.attributesOfItem(atPath: destination.path)
         #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o755)
         #expect(try FileManager.default.contentsOfDirectory(
-            atPath: destination.deletingLastPathComponent().path
+            atPath: destination.deletingLastPathComponent().path,
         ) == ["signal-light"])
     }
 
-    @Test("A symlinked build is installed as a standalone executable")
-    func symlinkedSourceIsResolvedBeforeInstall() throws {
+    @Test
+    func `A symlinked build is installed as a standalone executable`() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -73,8 +72,8 @@ struct ExecutableInstallerTests {
         #expect((attributes[.type] as? FileAttributeType) == .typeRegular)
     }
 
-    @Test("A directory cannot replace the installed executable")
-    func directorySourceIsRejected() throws {
+    @Test
+    func `A directory cannot replace the installed executable`() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -83,7 +82,7 @@ struct ExecutableInstallerTests {
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let original = Data("installed executable".utf8)
         try original.write(to: destination)
@@ -94,8 +93,8 @@ struct ExecutableInstallerTests {
         #expect(try Data(contentsOf: destination) == original)
     }
 
-    @Test("Hooks binary install preserves the previous copy when staging fails")
-    func hooksBinaryInstallPreservesDestinationOnFailure() throws {
+    @Test
+    func `Hooks binary install preserves the previous copy when staging fails`() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -103,7 +102,7 @@ struct ExecutableInstallerTests {
         let destination = root.appendingPathComponent("bin/agent-hooks")
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(),
-            withIntermediateDirectories: true
+            withIntermediateDirectories: true,
         )
         let original = Data("previous hooks binary".utf8)
         try original.write(to: destination)
@@ -111,7 +110,7 @@ struct ExecutableInstallerTests {
         #expect(throws: (any Error).self) {
             try ManagedHooksBinary.install(
                 from: source,
-                to: destination
+                to: destination,
             )
         }
 

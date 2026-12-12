@@ -28,7 +28,8 @@ public struct SignalLightDeviceInfo: Codable, Sendable, Equatable {
         if let data = trimmed.data(using: .utf8),
            let decoded = try? JSONDecoder().decode(SignalLightDeviceInfo.self, from: data),
            !decoded.hardware.isEmpty,
-           !decoded.version.isEmpty {
+           !decoded.version.isEmpty
+        {
             return decoded
         }
         return SignalLightDeviceInfo(hardware: legacyHardware, version: trimmed)

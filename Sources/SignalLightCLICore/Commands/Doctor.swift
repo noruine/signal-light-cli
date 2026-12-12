@@ -5,7 +5,7 @@ import SignalLightKit
 
 struct Doctor: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "诊断常见问题：设备配对、签名稳定性、后台服务、蓝牙授权。"
+        abstract: "诊断常见问题：设备配对、签名稳定性、后台服务、蓝牙授权。",
     )
 
     @OptionGroup var globals: GlobalOptions
@@ -40,7 +40,11 @@ struct Doctor: AsyncParsableCommand {
 
     private func checkPairing(paths: SignalLightDaemonPaths) -> DoctorCheck {
         guard let device = try? SignalLightDeviceStore.load(from: paths.deviceJSONURL) else {
-            return DoctorCheck(status: .fail, title: "设备配对", detail: ContextText.choose(cli: "还没配对，请运行 signal-light pair。", menu: "还没配对。"))
+            return DoctorCheck(
+                status: .fail,
+                title: "设备配对",
+                detail: ContextText.choose(cli: "还没配对，请运行 signal-light pair。", menu: "还没配对。"),
+            )
         }
         guard UUID(uuidString: device.identifier) != nil else {
             return DoctorCheck(status: .fail, title: "设备配对", detail: "配对信息已损坏，请重新配对：signal-light pair")
@@ -68,8 +72,8 @@ struct Doctor: AsyncParsableCommand {
                 title: "签名稳定性",
                 detail: ContextText.choose(
                     cli: "是临时签名：重新构建后蓝牙权限可能失效，运行 signal-light sign 配置固定签名。",
-                    menu: "是临时签名，蓝牙权限可能反复失效。"
-                )
+                    menu: "是临时签名，蓝牙权限可能反复失效。",
+                ),
             )
         }
     }
@@ -81,9 +85,17 @@ struct Doctor: AsyncParsableCommand {
             // but never started" — after the install/service split these are
             // two different next steps.
             if FileManager.default.fileExists(atPath: paths.binURL.path) {
-                return DoctorCheck(status: .warn, title: "后台服务", detail: ContextText.choose(cli: "还没启动，请运行 signal-light service start。", menu: "还没启动。"))
+                return DoctorCheck(
+                    status: .warn,
+                    title: "后台服务",
+                    detail: ContextText.choose(cli: "还没启动，请运行 signal-light service start。", menu: "还没启动。"),
+                )
             }
-            return DoctorCheck(status: .warn, title: "后台服务", detail: ContextText.choose(cli: "还没装，请在仓库里运行 make install。", menu: "还没装。"))
+            return DoctorCheck(
+                status: .warn,
+                title: "后台服务",
+                detail: ContextText.choose(cli: "还没装，请在仓库里运行 make install。", menu: "还没装。"),
+            )
         }
 
         let jobInfo = control.jobInfo()
@@ -96,7 +108,10 @@ struct Doctor: AsyncParsableCommand {
             return DoctorCheck(
                 status: .warn,
                 title: "后台服务",
-                detail: ContextText.choose(cli: "launchd 里登记着，但进程没起来；请运行 signal-light service start。", menu: "launchd 里登记着，但进程没起来。")
+                detail: ContextText.choose(
+                    cli: "launchd 里登记着，但进程没起来；请运行 signal-light service start。",
+                    menu: "launchd 里登记着，但进程没起来。",
+                ),
             )
         }
 
@@ -105,7 +120,10 @@ struct Doctor: AsyncParsableCommand {
                 return DoctorCheck(
                     status: .warn,
                     title: "后台服务",
-                    detail: ContextText.choose(cli: "launchd 显示正在运行，但 socket 还没就绪：可能刚启动，或蓝牙未就绪。运行 signal-light status 查看详情。", menu: "launchd 显示正在运行，但 socket 还没就绪：可能刚启动，或蓝牙未就绪。")
+                    detail: ContextText.choose(
+                        cli: "launchd 显示正在运行，但 socket 还没就绪：可能刚启动，或蓝牙未就绪。运行 signal-light status 查看详情。",
+                        menu: "launchd 显示正在运行，但 socket 还没就绪：可能刚启动，或蓝牙未就绪。",
+                    ),
                 )
             }
             let pidText = jobInfo.pid.map { "（PID \($0)）" } ?? ""
@@ -113,12 +131,16 @@ struct Doctor: AsyncParsableCommand {
         }
 
         guard socketActive else {
-            return DoctorCheck(status: .warn, title: "后台服务", detail: ContextText.choose(cli: "登记过但没启动；请运行 signal-light service start。", menu: "登记过但没启动。"))
+            return DoctorCheck(
+                status: .warn,
+                title: "后台服务",
+                detail: ContextText.choose(cli: "登记过但没启动；请运行 signal-light service start。", menu: "登记过但没启动。"),
+            )
         }
         return DoctorCheck(
             status: .fail,
             title: "后台服务",
-            detail: "服务未运行，但 socket 被其他进程占用（可能是另一个桥接程序）；两边不能同时驱动一盏灯。"
+            detail: "服务未运行，但 socket 被其他进程占用（可能是另一个桥接程序）；两边不能同时驱动一盏灯。",
         )
     }
 
@@ -146,11 +168,10 @@ struct Doctor: AsyncParsableCommand {
         let terminal = globals.makeTerminal()
         terminal.out("\(terminal.emoji(CLIGlyph.trafficLight))信号灯诊断")
         for check in checks {
-            let label: String
-            switch check.status {
-            case .ok: label = terminal.success("正常")
-            case .warn: label = terminal.warning("注意")
-            case .fail: label = terminal.failure("异常")
+            let label: String = switch check.status {
+            case .ok: terminal.success("正常")
+            case .warn: terminal.warning("注意")
+            case .fail: terminal.failure("异常")
             }
             terminal.out("\(label)  \(check.title)：\(check.detail)")
         }
@@ -165,7 +186,7 @@ struct Doctor: AsyncParsableCommand {
         let items = checks.map { Output(status: $0.status.rawValue, title: $0.title, detail: $0.detail) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        print(String(data: try encoder.encode(items), encoding: .utf8) ?? "[]")
+        try print(String(data: encoder.encode(items), encoding: .utf8) ?? "[]")
     }
 }
 

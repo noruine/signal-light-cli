@@ -24,7 +24,11 @@ enum DeviceMenu {
                 ]
 
                 if paired {
-                    items.append(MenuChoice("\(terminal.emoji(CLIGlyph.rename))重命名蓝牙名称", crumb: "重命名蓝牙名称", pausesAfter: false) {
+                    items.append(MenuChoice(
+                        "\(terminal.emoji(CLIGlyph.rename))重命名蓝牙名称",
+                        crumb: "重命名蓝牙名称",
+                        pausesAfter: false,
+                    ) {
                         await renameDevice(paths: paths, terminal: terminal)
                     })
                 }
@@ -43,7 +47,7 @@ enum DeviceMenu {
                 }
 
                 return items
-            }
+            },
         )
     }
 

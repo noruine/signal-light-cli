@@ -22,7 +22,7 @@ public struct ClaudeHookFileMutation: Equatable, Sendable {
         contents: Data?,
         changed: Bool,
         managedHooksPresent: Bool,
-        hasClaudeIslandHooks: Bool
+        hasClaudeIslandHooks: Bool,
     ) {
         self.contents = contents
         self.changed = changed
@@ -78,7 +78,7 @@ public enum ClaudeHookInstaller {
     public static func installSettingsJSON(
         existingData: Data?,
         hookCommand: String,
-        previousHookCommand: String? = nil
+        previousHookCommand: String? = nil,
     ) throws -> ClaudeHookFileMutation {
         var rootObject = try loadRootObject(from: existingData)
         if let hooks = rootObject["hooks"], !(hooks is [String: Any]) {
@@ -95,7 +95,7 @@ public enum ClaudeHookInstaller {
             let cleanedGroups = HookGroups.removingCommands(
                 from: existingGroups,
                 current: hookCommand,
-                previous: previousHookCommand
+                previous: previousHookCommand,
             )
 
             if !cleanedGroups.isEmpty || existingGroups.isEmpty {
@@ -109,7 +109,7 @@ public enum ClaudeHookInstaller {
             }
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
             hooksObject[spec.name] = existingGroups + [
-                managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand)
+                managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand),
             ]
         }
 
@@ -120,38 +120,30 @@ public enum ClaudeHookInstaller {
             contents: data,
             changed: data != existingData,
             managedHooksPresent: true,
-            hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject)
+            hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject),
         )
     }
 
     public static func uninstallSettingsJSON(
         existingData: Data?,
-        managedCommand: String?
+        managedCommand: String?,
     ) throws -> ClaudeHookFileMutation {
         guard let existingData else {
             return ClaudeHookFileMutation(
                 contents: nil,
                 changed: false,
                 managedHooksPresent: false,
-                hasClaudeIslandHooks: false
+                hasClaudeIslandHooks: false,
             )
         }
 
         var rootObject = try loadRootObject(from: existingData)
-        guard let rawHooks = rootObject["hooks"] else {
+        guard let rawHooks = rootObject["hooks"], var hooksObject = rawHooks as? [String: Any] else {
             return ClaudeHookFileMutation(
                 contents: existingData,
                 changed: false,
                 managedHooksPresent: false,
-                hasClaudeIslandHooks: false
-            )
-        }
-        guard var hooksObject = rawHooks as? [String: Any] else {
-            return ClaudeHookFileMutation(
-                contents: existingData,
-                changed: false,
-                managedHooksPresent: false,
-                hasClaudeIslandHooks: false
+                hasClaudeIslandHooks: false,
             )
         }
         var mutated = false
@@ -160,8 +152,10 @@ public enum ClaudeHookInstaller {
         // currently writes: installs from older versions may have left
         // managed hooks under events the minimal set no longer uses.
         for eventName in Array(hooksObject.keys) {
-            guard let existingGroups = hooksObject[eventName] as? [Any] else { continue }
-            guard HookGroups.containsCommand(managedCommand, in: existingGroups) else { continue }
+            guard let existingGroups = hooksObject[eventName] as? [Any], HookGroups.containsCommand(
+                managedCommand,
+                in: existingGroups,
+            ) else { continue }
             mutated = true
             let cleanedGroups = HookGroups.removingCommands(from: existingGroups, current: managedCommand)
             if cleanedGroups.isEmpty {
@@ -179,7 +173,7 @@ public enum ClaudeHookInstaller {
                 contents: existingData,
                 changed: false,
                 managedHooksPresent: false,
-                hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject)
+                hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject),
             )
         }
 
@@ -194,7 +188,7 @@ public enum ClaudeHookInstaller {
             contents: contents,
             changed: true,
             managedHooksPresent: true,
-            hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject)
+            hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject),
         )
     }
 
@@ -208,7 +202,8 @@ public enum ClaudeHookInstaller {
         // typed error rather than as `JSONSerialization`'s Cocoa error, which
         // the caller would otherwise show verbatim.
         guard let object = try? JSONSerialization.jsonObject(with: data),
-              let rootObject = object as? [String: Any] else {
+              let rootObject = object as? [String: Any]
+        else {
             throw ClaudeHookInstallerError.invalidSettingsJSON
         }
 
@@ -231,13 +226,15 @@ public enum ClaudeHookInstaller {
             let groups = value as? [Any] ?? []
             return groups.contains { item in
                 guard let group = item as? [String: Any],
-                      let hooks = group["hooks"] as? [Any] else {
+                      let hooks = group["hooks"] as? [Any]
+                else {
                     return false
                 }
 
                 return hooks.contains { hook in
                     guard let hook = hook as? [String: Any],
-                          let command = hook["command"] as? String else {
+                          let command = hook["command"] as? String
+                    else {
                         return false
                     }
 
@@ -250,7 +247,7 @@ public enum ClaudeHookInstaller {
     private static func managedGroup(
         matcher: String?,
         timeout: Int?,
-        hookCommand: String
+        hookCommand: String,
     ) -> [String: Any] {
         var hook: [String: Any] = [
             "type": "command",
