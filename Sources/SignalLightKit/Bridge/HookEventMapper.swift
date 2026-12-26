@@ -7,38 +7,48 @@ public enum HookEventMapper {
     /// noise, like Claude subagent hooks, which would otherwise double every
     /// session).
     public static func event(from payload: ClaudeHookPayload) -> HookEvent? {
-        if payload.agentID != nil, payload.hookEventName != .subagentStart, payload.hookEventName != .subagentStop {
-            return nil
+        guard payload.agentID == nil else { return nil }
+        let isQuestion = payload.toolName == "AskUserQuestion"
+        let tool = payload.toolName.map(HookEvent.Context.tool)
+        func makeEvent(_ kind: HookEvent.Kind, _ context: HookEvent.Context?, question: Bool = false) -> HookEvent {
+            HookEvent(source: .claude, kind: kind, sessionID: payload.sessionID, isQuestion: question, context: context)
         }
 
+        switch payload.hookEventName {
+        case .preToolUse:
+            return isQuestion ? makeEvent(.permissionRequest, tool, question: true) : nil
+        case .permissionRequest:
+            // Auto mode may resolve the request before a person sees it.
+            guard payload.permissionMode != "auto" || isQuestion else { return nil }
+            return makeEvent(.permissionRequest, tool, question: isQuestion)
+        case .notification:
+            guard payload.notificationType == "permission_prompt" else { return nil }
+            return makeEvent(.permissionRequest, .permissionPrompt)
+        case .elicitation:
+            return makeEvent(.permissionRequest, .elicitation, question: true)
+        case .elicitationResult:
+            return makeEvent(.postToolUse, .elicitation)
+        case .permissionDenied, .postToolUse, .postToolUseFailure:
+            return makeEvent(.postToolUse, tool)
+        default:
+            return lifecycleEvent(from: payload)
+        }
+    }
+
+    private static func lifecycleEvent(from payload: ClaudeHookPayload) -> HookEvent? {
         let kind: HookEvent.Kind
         switch payload.hookEventName {
         case .sessionStart:
             guard payload.source != "compact" else { return nil }
             kind = .sessionStart
         case .userPromptSubmit: kind = .userPromptSubmit
-        case .preToolUse:
-            guard payload.toolName == "AskUserQuestion" else { return nil }
-            kind = .permissionRequest
-        case .permissionRequest: kind = .permissionRequest
-        case .elicitation:
-            kind = .permissionRequest
-        case .elicitationResult: kind = .postToolUse
-        case .permissionDenied: kind = .postToolUse
-        case .postToolUse, .postToolUseFailure: kind = .postToolUse
+        case .interrupt: kind = .interrupt
         case .stop: kind = .stop
         case .stopFailure: kind = .stopFailure
         case .sessionEnd: kind = .sessionEnd
         default: return nil
         }
-
-        return HookEvent(
-            source: .claude,
-            kind: kind,
-            sessionID: payload.sessionID,
-            isQuestion: kind == .permissionRequest
-                && (payload.toolName == "AskUserQuestion" || payload.hookEventName == .elicitation),
-        )
+        return HookEvent(source: .claude, kind: kind, sessionID: payload.sessionID)
     }
 
     public static func event(from payload: CodexHookPayload) -> HookEvent? {
@@ -65,6 +75,11 @@ public enum HookEventMapper {
         case .interrupt: kind = .interrupt
         }
 
-        return HookEvent(source: .codex, kind: kind, sessionID: payload.sessionID)
+        return HookEvent(
+            source: .codex,
+            kind: kind,
+            sessionID: payload.sessionID,
+            context: payload.turnID.map(HookEvent.Context.turn),
+        )
     }
 }

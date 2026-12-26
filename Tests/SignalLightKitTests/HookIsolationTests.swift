@@ -296,7 +296,7 @@ struct HookIsolationTests {
     }
 
     @Test
-    func `Managed hooks observe answers and completed tools`() throws {
+    func `Managed hooks observe answers and completed tools`() {
         #expect(Set(ClaudeHookInstaller.managedEventNames) == [
             "SessionStart",
             "UserPromptSubmit",
@@ -309,6 +309,8 @@ struct HookIsolationTests {
             "PostToolUseFailure",
             "Stop",
             "StopFailure",
+            "Interrupt",
+            "Notification",
             "SessionEnd",
         ])
         #expect(Set(CodexHookInstaller.managedEventNames) == [
@@ -320,6 +322,10 @@ struct HookIsolationTests {
             "SessionEnd",
             "Interrupt",
         ])
+    }
+
+    @Test
+    func `managed hooks use the supported timeouts and matchers`() throws {
         let claudeData = try #require(ClaudeHookInstaller.installSettingsJSON(
             existingData: nil,
             hookCommand: managedCommand,
@@ -335,22 +341,11 @@ struct HookIsolationTests {
             let timeout = ["SessionEnd", "Interrupt"].contains(eventName) ? 3 : 5
             #expect(try hookTimeouts(for: eventName, in: codexData) == [timeout])
         }
-        #expect(ClaudeHookInstaller.managedEventNames.contains("PreToolUse"))
-        #expect(ClaudeHookInstaller.managedEventNames.contains("PostToolUse"))
-        #expect(ClaudeHookInstaller.managedEventNames.contains("PostToolUseFailure"))
-        #expect(ClaudeHookInstaller.managedEventNames.contains("PermissionDenied"))
-        #expect(CodexHookInstaller.managedEventNames.contains("PostToolUse"))
-        #expect(CodexHookInstaller.managedEventNames.contains("PreToolUse"))
-        #expect(!CodexHookInstaller.managedEventNames.contains("PermissionRequest"))
-
-        let installed = try ClaudeHookInstaller.installSettingsJSON(
-            existingData: nil,
-            hookCommand: managedCommand,
-        )
-        let contents = try #require(installed.contents)
-        let object = try JSONSerialization.jsonObject(with: contents)
+        let object = try JSONSerialization.jsonObject(with: claudeData)
         let root = try #require(object as? [String: Any])
         let hooks = try #require(root["hooks"] as? [String: Any])
+        let notifications = try #require(hooks["Notification"] as? [[String: Any]])
+        #expect(notifications.first?["matcher"] as? String == "permission_prompt")
         let groups = try #require(hooks["PreToolUse"] as? [[String: Any]])
         #expect(groups.contains { $0["matcher"] as? String == "AskUserQuestion" })
     }

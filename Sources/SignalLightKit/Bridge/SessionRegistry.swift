@@ -18,17 +18,20 @@ public actor SessionRegistry {
         public let sessionID: String
         public let phase: Phase
         public let lastEventAt: Date?
+        public let context: HookEvent.Context?
 
         public init(
             source: HookEvent.Source,
             sessionID: String,
             phase: Phase,
             lastEventAt: Date? = nil,
+            context: HookEvent.Context? = nil,
         ) {
             self.source = source
             self.sessionID = sessionID
             self.phase = phase
             self.lastEventAt = lastEventAt
+            self.context = context
         }
     }
 
@@ -42,6 +45,7 @@ public actor SessionRegistry {
         public let sessionID: String
         public var phase: Phase
         public var updatedAt: Date
+        public var context: HookEvent.Context?
     }
 
     /// A `running` phase older than this counts as idle: an agent killed
@@ -68,7 +72,7 @@ public actor SessionRegistry {
         sessions = Dictionary(statuses.compactMap { status in
             let updatedAt = status.lastEventAt ?? fallbackLastEventAt ?? .distantPast
             guard !status.sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  updatedAt >= cutoff,
+                  updatedAt > cutoff,
                   updatedAt <= restorationTime
             else {
                 return nil
@@ -79,6 +83,7 @@ public actor SessionRegistry {
                 sessionID: status.sessionID,
                 phase: phase,
                 updatedAt: updatedAt,
+                context: status.context,
             )
             return (Self.key(for: status.source, sessionID: status.sessionID), session)
         }, uniquingKeysWith: { _, latest in latest })
@@ -93,13 +98,16 @@ public actor SessionRegistry {
         onStateChange: (@Sendable (Summary) -> Void)? = nil,
     ) -> SignalLightBucket {
         let timestamp = timestamp ?? now()
-        guard event.version == HookEvent.currentVersion else {
+        let key = Self.key(for: event)
+        guard event.version == HookEvent.currentVersion,
+              !event.sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              shouldApply(event, to: sessions[key], at: timestamp)
+        else {
             let summary = summary(at: timestamp)
             onStateChange?(summary)
             return summary.bucket
         }
 
-        let key = Self.key(for: event)
         switch event.kind {
         case .sessionEnd:
             sessions.removeValue(forKey: key)
@@ -115,6 +123,7 @@ public actor SessionRegistry {
         case .stop, .stopFailure, .interrupt:
             if var session = sessions[key] {
                 session.phase = .idle
+                session.context = event.source == .claude && event.kind == .interrupt ? .interrupted : event.context
                 session.updatedAt = timestamp
                 sessions[key] = session
             }
@@ -122,10 +131,16 @@ public actor SessionRegistry {
         case .userPromptSubmit, .preToolUse, .postToolUse:
             update(key, source: event.source, sessionID: event.sessionID, at: timestamp) { session in
                 session.phase = .running
+                if case .turn = event.context {
+                    session.context = event.context
+                } else if event.kind == .userPromptSubmit || event.source == .claude {
+                    session.context = nil
+                }
             }
 
         case .permissionRequest:
             update(key, source: event.source, sessionID: event.sessionID, at: timestamp) { session in
+                session.context = event.context
                 session.phase = event.isQuestion ? .waitingForAnswer : .waitingForApproval
             }
         }
@@ -149,7 +164,7 @@ public actor SessionRegistry {
             switch session.phase {
             case .running:
                 let runningDeadline = session.updatedAt.addingTimeInterval(Self.runningLifetime)
-                if timestamp <= runningDeadline {
+                if timestamp < runningDeadline {
                     return runningDeadline
                 }
                 return session.updatedAt.addingTimeInterval(Self.idleLifetime)
@@ -176,6 +191,7 @@ public actor SessionRegistry {
                 sessionID: session.sessionID,
                 phase: isLive(session, at: timestamp) ? session.phase : .idle,
                 lastEventAt: session.updatedAt,
+                context: session.context,
             )
         }.sorted {
             if $0.source != $1.source { return $0.source.rawValue < $1.source.rawValue }
@@ -214,6 +230,36 @@ public actor SessionRegistry {
         return status.phase
     }
 
+    private func shouldApply(_ event: HookEvent, to session: Session?, at timestamp: Date) -> Bool {
+        guard let session else { return true }
+        if case let .turn(current) = session.context, case let .turn(incoming) = event.context {
+            switch event.kind {
+            case .stop, .interrupt, .stopFailure:
+                return current == incoming
+            case .postToolUse:
+                return current == incoming && session.phase != .idle
+            case .preToolUse:
+                if current == incoming { return session.phase != .idle }
+                return !isLive(session, at: timestamp)
+            default: return true
+            }
+        }
+        return shouldApplyToolEvent(event, to: session, at: timestamp)
+    }
+
+    private func shouldApplyToolEvent(_ event: HookEvent, to session: Session, at timestamp: Date) -> Bool {
+        if session.context == .interrupted, event.kind == .postToolUse { return false }
+        if session.phase == .idle, event.context == .permissionPrompt { return false }
+        guard isLive(session, at: timestamp),
+              session.phase == .waitingForApproval || session.phase == .waitingForAnswer
+        else { return true }
+        // A delayed notification has less information than the original request.
+        if event.context == .permissionPrompt { return false }
+        guard event.kind == .postToolUse, let pending = session.context, pending != .permissionPrompt,
+              let completed = event.context else { return true }
+        return pending == completed
+    }
+
     private func update(
         _ key: String,
         source: HookEvent.Source,
@@ -240,6 +286,6 @@ public actor SessionRegistry {
 
     private func prune(at timestamp: Date) {
         let cutoff = timestamp.addingTimeInterval(-Self.idleLifetime)
-        sessions = sessions.filter { $0.value.updatedAt >= cutoff }
+        sessions = sessions.filter { $0.value.updatedAt > cutoff }
     }
 }

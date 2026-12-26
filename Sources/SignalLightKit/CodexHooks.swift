@@ -5,6 +5,7 @@ public struct CodexHookPayload: Codable, Sendable, Equatable {
     public var cwd: String
     public var hookEventName: CodexHookEventName
     public var sessionID: String
+    public var turnID: String?
     public var source: String?
     public var terminalApp: String?
     public var transcriptPath: String?
@@ -29,6 +30,7 @@ public struct CodexHookPayload: Codable, Sendable, Equatable {
         case cwd
         case hookEventName = "hook_event_name"
         case sessionID = "session_id"
+        case turnID = "turn_id"
         case source
         case terminalApp = "terminal_app"
         case transcriptPath = "transcript_path"

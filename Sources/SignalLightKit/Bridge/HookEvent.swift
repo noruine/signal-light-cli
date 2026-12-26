@@ -24,6 +24,14 @@ public struct HookEvent: Codable, Sendable, Equatable {
         case interrupt = "Interrupt"
     }
 
+    public enum Context: Codable, Sendable, Equatable {
+        case turn(String)
+        case tool(String)
+        case elicitation
+        case permissionPrompt
+        case interrupted
+    }
+
     /// Bumped only when the payload shape changes incompatibly; the daemon
     /// drops versions it doesn't know rather than guessing at their meaning.
     public static let currentVersion = 1
@@ -35,7 +43,16 @@ public struct HookEvent: Codable, Sendable, Equatable {
     /// A question event uses the answer-waiting state rather than approval.
     public let isQuestion: Bool
 
-    public init(source: Source, kind: Kind, sessionID: String, isQuestion: Bool = false) {
+    public let context: Context?
+
+    public init(
+        source: Source,
+        kind: Kind,
+        sessionID: String,
+        isQuestion: Bool = false,
+        context: Context? = nil,
+    ) {
+        self.context = context
         version = Self.currentVersion
         self.source = source
         self.kind = kind

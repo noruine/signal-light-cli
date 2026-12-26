@@ -10,6 +10,8 @@ public struct ClaudeHookPayload: Codable, Sendable, Equatable {
     public var hookEventName: ClaudeHookEventName
     public var sessionID: String
     public var source: String?
+    public var permissionMode: String?
+    public var notificationType: String?
     public var toolName: String?
     /// Set on hooks fired by subagents. The parent session reports subagent
     /// activity itself, so these are dropped to avoid duplicate sessions.
@@ -36,6 +38,8 @@ public struct ClaudeHookPayload: Codable, Sendable, Equatable {
         case hookEventName = "hook_event_name"
         case sessionID = "session_id"
         case source
+        case permissionMode = "permission_mode"
+        case notificationType = "notification_type"
         case toolName = "tool_name"
         case agentID = "agent_id"
     }
@@ -53,6 +57,7 @@ public enum ClaudeHookEventName: String, Codable, Sendable {
     case permissionRequest = "PermissionRequest"
     case permissionDenied = "PermissionDenied"
     case notification = "Notification"
+    case interrupt = "Interrupt"
     case stop = "Stop"
     case stopFailure = "StopFailure"
     case subagentStart = "SubagentStart"

@@ -269,8 +269,12 @@ struct SessionRegistryTests {
         _ = await registry.apply(event(.userPromptSubmit))
         #expect(await registry.nextRefreshDelay() == 2 * 60 * 60)
 
-        clock.advance(by: 3 * 60 * 60)
-        #expect(await registry.nextRefreshDelay() == 21 * 60 * 60)
+        clock.advance(by: 2 * 60 * 60)
+        #expect(await registry.bucket() == .idle)
+        #expect(await registry.nextRefreshDelay() == 22 * 60 * 60)
+        clock.advance(by: 22 * 60 * 60)
+        await registry.refresh { #expect($0.sessions.isEmpty) }
+        #expect(await registry.nextRefreshDelay() == nil)
     }
 
     @Test

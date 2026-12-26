@@ -81,8 +81,7 @@ public enum CodexHookInstaller {
         // it as a new idle session would hide work until the turn ends.
         ("SessionStart", "startup|resume|clear|fork", managedTimeout),
         ("UserPromptSubmit", nil, managedTimeout),
-        // A tool starting means an approval was resolved; publish work
-        // immediately instead of waiting for the tool to finish.
+        // Publish activity before long-running tools finish.
         ("PreToolUse", nil, managedTimeout),
         ("PostToolUse", nil, managedTimeout),
         ("Stop", nil, managedTimeout),

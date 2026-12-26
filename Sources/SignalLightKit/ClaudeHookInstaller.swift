@@ -60,6 +60,8 @@ public enum ClaudeHookInstaller {
         ("PermissionDenied", nil, managedTimeout),
         ("PostToolUse", nil, managedTimeout),
         ("PostToolUseFailure", nil, managedTimeout),
+        ("Interrupt", nil, managedTimeout),
+        ("Notification", "permission_prompt", managedTimeout),
         ("Stop", nil, managedTimeout),
         ("StopFailure", nil, managedTimeout),
         ("SessionEnd", nil, managedTimeout),
